@@ -1,0 +1,24 @@
+{
+  "name": "meteorpay-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MeteorPay backend - auth, double-entry ledger, orders, team rebates, rewards, support and admin back office.",
+  "type": "commonjs",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "init": "node src/bootstrap.js",
+    "reset": "node src/bootstrap.js --reset",
+    "admin:create": "node src/scripts/create-admin.js",
+    "admin:list": "node src/scripts/create-admin.js --list",
+    "backup": "node src/scripts/backup.js",
+    "test": "node --test test/api.test.js"
+  },
+  "engines": {
+    "node": ">=22.5"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

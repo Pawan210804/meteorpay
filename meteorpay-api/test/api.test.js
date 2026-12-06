@@ -1,0 +1,730 @@
+"use strict";
+/**
+ * End-to-end API tests.
+ *   npm test
+ *
+ * Runs against a throwaway SQLite file and a real HTTP listener.
+ */
+const path = require("node:path");
+const os = require("node:os");
+const fs = require("node:fs");
+const test = require("node:test");
+const assert = require("node:assert/strict");
+
+const TMP_DB = path.join(os.tmpdir(), `meteorpay-test-${process.pid}-${Date.now()}.db`);
+process.env.DB_FILE = TMP_DB;
+process.env.PORT = "0";
+process.env.BOOTSTRAP_ON_BOOT = "1";
+process.env.AUTO_SETTLE_SECONDS = "1";
+process.env.LOG_REQUESTS = "0";
+process.env.NODE_ENV = "test";
+
+const app = require("../src/server");
+const { server } = app;
+const { get, all } = require("../src/db");
+const { seedTestData } = require("./fixtures");
+
+let base;
+const tokens = {};
+const ctx = {};
+
+function api(method, url, { token, body, headers } = {}) {
+  return fetch(base + url, {
+    method,
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(headers || {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  }).then(async (res) => {
+    const text = await res.text();
+    let json = null;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = { raw: text };
+    }
+    return { status: res.status, body: json };
+  });
+}
+
+test.before(async () => {
+  if (!server.listening) {
+    await new Promise((resolve) => server.once("listening", resolve));
+  }
+  base = `http://127.0.0.1:${server.address().port}`;
+  seedTestData();
+});
+
+test.after(() => {
+  server.close();
+  setTimeout(() => {
+    try {
+      fs.rmSync(TMP_DB, { force: true });
+      fs.rmSync(TMP_DB + "-wal", { force: true });
+      fs.rmSync(TMP_DB + "-shm", { force: true });
+    } catch {
+      /* ignore */
+    }
+  }, 200).unref();
+});
+
+/* ---------------- health ---------------- */
+
+test("health reports a balanced ledger", async () => {
+  const res = await api("GET", "/api/health");
+  assert.equal(res.status, 200);
+  assert.equal(res.body.ok, true);
+  assert.equal(res.body.service, "meteorpay-api");
+});
+
+/* ---------------- auth ---------------- */
+
+test("login rejects a bad password", async () => {
+  const res = await api("POST", "/api/auth/login", {
+    body: { phone: "9876543210", password: "wrongpass" },
+  });
+  assert.equal(res.status, 401);
+  assert.equal(res.body.error.code, "unauthorized");
+});
+
+test("customer can sign in", async () => {
+  const res = await api("POST", "/api/auth/login", {
+    body: { phone: "9876543210", password: "Test-Customer-2026!" },
+  });
+  assert.equal(res.status, 200);
+  assert.ok(res.body.token);
+  tokens.user = res.body.token;
+  ctx.state = res.body.state;
+  assert.equal(ctx.state.user.name, "Test Customer");
+  assert.ok(ctx.state.balances.rp > 0);
+});
+
+test("state requires authentication", async () => {
+  const res = await api("GET", "/api/state");
+  assert.equal(res.status, 401);
+});
+
+test("state matches the shape the mobile UI renders", async () => {
+  const res = await api("GET", "/api/state", { token: tokens.user });
+  assert.equal(res.status, 200);
+  const s = res.body.state;
+  for (const key of [
+    "user",
+    "balances",
+    "stats",
+    "transactions",
+    "cards",
+    "team",
+    "ranking",
+    "notifications",
+    "rewards",
+    "settings",
+    "chat",
+  ]) {
+    assert.ok(key in s, `missing ${key}`);
+  }
+  assert.equal(s.team.total, 11);
+  assert.equal(s.team.levels[1], 6);
+  assert.equal(s.team.levels[2], 3);
+  assert.equal(s.team.levels[3], 2);
+  assert.ok(Array.isArray(s.transactions) && s.transactions.length > 0);
+  assert.ok(s.ranking.daily.length > 0);
+});
+
+test("registration validates and creates an account with a welcome bonus", async () => {
+  const bad = await api("POST", "/api/auth/register", {
+    body: { name: "T", phone: "123", password: "123" },
+  });
+  assert.equal(bad.status, 400);
+
+  const res = await api("POST", "/api/auth/register", {
+    body: { name: "Test Trader", phone: "9812345678", password: "trader123", invite: "TESTREF01" },
+  });
+  assert.equal(res.status, 201);
+  tokens.trader = res.body.token;
+  ctx.trader = res.body.state;
+  assert.equal(res.body.state.balances.rp, 50);
+  assert.equal(res.body.state.user.inviteCode.startsWith("TESTTR"), true);
+});
+
+test("duplicate phone is rejected", async () => {
+  const res = await api("POST", "/api/auth/register", {
+    body: { name: "Clone", phone: "9876543210", password: "clone-user-9876" },
+  });
+  assert.equal(res.status, 409);
+});
+
+test("phone numbers that start with 91 or carry a country code are handled", async () => {
+  // 9123456789 is a normal 10-digit number that happens to start with "91".
+  const local = await api("POST", "/api/auth/register", {
+    body: { name: "Prefix User", phone: "9123456789", password: "prefix1234" },
+  });
+  assert.equal(local.status, 201);
+  assert.equal(local.body.state.user.phone, "9123456789");
+
+  const withCode = await api("POST", "/api/auth/login", {
+    body: { phone: "+919123456789", password: "prefix1234" },
+  });
+  assert.equal(withCode.status, 200);
+
+  const withZero = await api("POST", "/api/auth/login", {
+    body: { phone: "09876543210", password: "Test-Customer-2026!" },
+  });
+  assert.equal(withZero.status, 200);
+});
+
+/* ---------------- buy ---------------- */
+
+test("buy order credits RP with the bonus after settlement", async () => {
+  const before = (await api("GET", "/api/state", { token: tokens.user })).body.state.balances.rp;
+
+  const created = await api("POST", "/api/orders/buy", {
+    token: tokens.user,
+    headers: { "Idempotency-Key": "buy-test-1" },
+    body: { amount: 2000, method: "upi", utr: "TESTUTR0001" },
+  });
+  assert.equal(created.status, 201);
+  const order = created.body.order;
+  assert.equal(order.status, "pending");
+  assert.equal(order.amount, 2000);
+
+  // idempotent replay returns the same order, not a second one
+  const replay = await api("POST", "/api/orders/buy", {
+    token: tokens.user,
+    headers: { "Idempotency-Key": "buy-test-1" },
+    body: { amount: 2000, method: "upi", utr: "TESTUTR0001" },
+  });
+  assert.equal(replay.body.order.id, order.id);
+
+  const dup = await api("POST", "/api/orders/buy", {
+    token: tokens.user,
+    body: { amount: 2000, method: "upi", utr: "TESTUTR0001" },
+  });
+  assert.equal(dup.status, 409);
+
+  await new Promise((r) => setTimeout(r, 1500));
+  const check = await api("POST", `/api/orders/${order.id}/check`, { token: tokens.user });
+  assert.equal(check.body.order.status, "success");
+
+  const after = check.body.state.balances.rp;
+  assert.equal(Math.round(after - before), 2040);
+  ctx.rpAfterBuy = after;
+});
+
+/* ---------------- sell ---------------- */
+
+test("sell locks RP and settles to USDT", async () => {
+  const state = (await api("GET", "/api/state", { token: tokens.user })).body.state;
+  const beforeRp = state.balances.rp;
+  const beforeUsdt = state.balances.usdt;
+  const beforeLocked = state.balances.lockedRp;
+
+  const res = await api("POST", "/api/orders/sell", {
+    token: tokens.user,
+    body: { amount: 1000, cardId: state.cards[0] && state.cards[0].id },
+  });
+  assert.equal(res.status, 201);
+  const order = res.body.order;
+  assert.equal(order.status, "pending");
+
+  // RP is locked immediately
+  const locked = res.body.state.balances;
+  assert.equal(Math.round(locked.rp), Math.round(beforeRp - 1000));
+  assert.equal(Math.round(locked.lockedRp - beforeLocked), 1000);
+
+  await new Promise((r) => setTimeout(r, 1500));
+  const check = await api("POST", `/api/orders/${order.id}/check`, { token: tokens.user });
+  assert.equal(check.body.order.status, "success");
+  const after = check.body.state.balances;
+  assert.equal(Math.round(after.rp), Math.round(beforeRp - 1000));
+  assert.ok(after.usdt > beforeUsdt, "USDT should increase");
+  assert.ok(after.lockedRp <= beforeLocked, "the order lock must be released");
+});
+
+test("sell above balance is rejected", async () => {
+  const res = await api("POST", "/api/orders/sell", {
+    token: tokens.user,
+    body: { amount: 99_000_000 },
+  });
+  assert.equal(res.status, 400);
+});
+
+/* ---------------- recharge / withdraw ---------------- */
+
+test("USDT recharge credits the wallet", async () => {
+  const before = (await api("GET", "/api/state", { token: tokens.user })).body.state.balances.usdt;
+  const res = await api("POST", "/api/orders/recharge", {
+    token: tokens.user,
+    body: { amount: 25, network: "TRC20", txHash: "abc123def456" },
+  });
+  assert.equal(res.status, 201);
+  await new Promise((r) => setTimeout(r, 1500));
+  const check = await api("POST", `/api/orders/${res.body.order.id}/check`, { token: tokens.user });
+  assert.ok(check.body.state.balances.usdt >= before + 25 - 0.001);
+});
+
+test("withdrawal requires a payout account and locks RP", async () => {
+  const state = (await api("GET", "/api/state", { token: tokens.user })).body.state;
+  const lockedBefore = state.balances.lockedRp;
+  const rpBefore = state.balances.rp;
+  const res = await api("POST", "/api/orders/withdraw", {
+    token: tokens.user,
+    body: { amount: 1000, method: "upi", cardId: state.cards[0].id },
+  });
+  assert.equal(res.status, 201);
+  assert.equal(Math.round(res.body.state.balances.lockedRp - lockedBefore), 1000);
+  await new Promise((r) => setTimeout(r, 1500));
+  const check = await api("POST", `/api/orders/${res.body.order.id}/check`, { token: tokens.user });
+  assert.equal(check.body.order.status, "success");
+  assert.equal(Math.round(rpBefore - check.body.state.balances.rp), 1000);
+});
+
+/* ---------------- rewards ---------------- */
+
+test("newcomer reward can be claimed once per day", async () => {
+  const first = await api("POST", "/api/rewards/newcomer/claim", { token: tokens.user });
+  assert.equal(first.status, 200);
+  assert.equal(first.body.day, 4);
+  assert.equal(first.body.amount, 2500);
+
+  const second = await api("POST", "/api/rewards/newcomer/claim", { token: tokens.user });
+  assert.equal(second.status, 409);
+});
+
+test("invite milestone requires enough referrals", async () => {
+  // slot 2 needs 10 team members; the fixture customer has 11
+  const ok = await api("POST", "/api/rewards/invite/2/claim", { token: tokens.user });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.amount, 20_000);
+
+  const trader = await api("POST", "/api/rewards/invite/3/claim", { token: tokens.trader });
+  assert.equal(trader.status, 409);
+});
+
+/* ---------------- team / ledger ---------------- */
+
+test("team rebate is paid to the upline on a completed trade", async () => {
+  const traderState = (await api("GET", "/api/state", { token: tokens.trader })).body.state;
+  assert.equal(traderState.team.total, 0);
+
+  const parentBefore = (await api("GET", "/api/state", { token: tokens.user })).body.state;
+
+  const res = await api("POST", "/api/orders/buy", {
+    token: tokens.trader,
+    body: { amount: 1000, method: "upi", utr: "TRADERUTR01" },
+  });
+  assert.equal(res.status, 201);
+  await new Promise((r) => setTimeout(r, 1500));
+  await api("POST", `/api/orders/${res.body.order.id}/check`, { token: tokens.trader });
+
+  const parentAfter = (await api("GET", "/api/state", { token: tokens.user })).body.state;
+  assert.ok(parentAfter.team.rebate > parentBefore.team.rebate, "upline should earn a rebate");
+  assert.ok(parentAfter.balances.rp > parentBefore.balances.rp);
+});
+
+test("ledger stays balanced", async () => {
+  const res = await api("GET", "/api/health");
+  assert.equal(res.body.ok, true);
+  const sum = get("SELECT COALESCE(SUM(amount),0) AS s FROM postings");
+  assert.equal(Number(sum.s), 0);
+});
+
+/* ---------------- admin ---------------- */
+
+test("admin endpoints reject regular users", async () => {
+  const res = await api("GET", "/api/admin/overview", { token: tokens.user });
+  assert.equal(res.status, 403);
+});
+
+test("admin can sign in and see the overview", async () => {
+  const login = await api("POST", "/api/admin/login", {
+    body: { phone: "9000000001", password: "Test-Admin-2026!" },
+  });
+  assert.equal(login.status, 200);
+  tokens.admin = login.body.token;
+
+  const res = await api("GET", "/api/admin/overview", { token: tokens.admin });
+  assert.equal(res.status, 200);
+  assert.ok(res.body.users.total >= 13);
+  assert.equal(res.body.ledgerImbalance, 0);
+});
+
+test("admin can reject a pending order and locked RP is released", async () => {
+  // Freeze auto-settlement so the order is guaranteed to still be pending when
+  // the admin rejects it, and so no other order moves locked balances mid-test.
+  await api("PATCH", "/api/admin/settings", {
+    token: tokens.admin,
+    body: { auto_settle_seconds: 0 },
+  });
+
+  const state = (await api("GET", "/api/state", { token: tokens.user })).body.state;
+  const before = state.balances.rp;
+
+  const created = await api("POST", "/api/orders/sell", {
+    token: tokens.user,
+    body: { amount: 500, cardId: state.cards[0].id },
+  });
+  const id = created.body.order.id;
+
+  const lockedDuring = (await api("GET", "/api/state", { token: tokens.user })).body.state.balances.lockedRp;
+
+  const rejected = await api("POST", `/api/admin/orders/${id}/reject`, {
+    token: tokens.admin,
+    body: { reason: "Test rejection" },
+  });
+  assert.equal(rejected.status, 200);
+  assert.equal(rejected.body.order.status, "rejected");
+
+  const after = (await api("GET", "/api/state", { token: tokens.user })).body.state.balances;
+  assert.equal(Math.round(after.rp), Math.round(before));
+  assert.equal(Math.round(lockedDuring - after.lockedRp), 500);
+
+  await api("PATCH", "/api/admin/settings", {
+    token: tokens.admin,
+    body: { auto_settle_seconds: 1 },
+  });
+});
+
+test("admin settings update is persisted and validated", async () => {
+  const res = await api("PATCH", "/api/admin/settings", {
+    token: tokens.admin,
+    body: { buy_bonus_pct: 3, auto_settle_seconds: 1 },
+  });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.settings.buy_bonus_pct, 3);
+
+  const bad = await api("PATCH", "/api/admin/settings", {
+    token: tokens.admin,
+    body: { buy_bonus_pct: "lots" },
+  });
+  assert.equal(bad.status, 400);
+});
+
+test("maker-checker blocks a single admin approving their own adjustment", async () => {
+  const state = (await api("GET", "/api/state", { token: tokens.user })).body.state;
+  const before = state.balances.rp;
+  const created = await api("POST", "/api/admin/adjustments", {
+    token: tokens.admin,
+    body: { userId: state.user.id, currency: "INR", amount: 10_000, reason: "Test credit" },
+  });
+  assert.equal(created.status, 201);
+  const id = created.body.adjustment.id;
+
+  const self = await api("POST", `/api/admin/adjustments/${id}/approve`, { token: tokens.admin });
+  assert.equal(self.status, 403);
+
+  const financeLogin = await api("POST", "/api/admin/login", {
+    body: { phone: "9000000002", password: "Test-Finance-2026!" },
+  });
+  tokens.finance = financeLogin.body.token;
+
+  const ok = await api("POST", `/api/admin/adjustments/${id}/approve`, { token: tokens.finance });
+  assert.equal(ok.status, 200);
+
+  const after = (await api("GET", "/api/state", { token: tokens.user })).body.state.balances.rp;
+  assert.equal(Math.round((after - before) * 100), 10_000);
+});
+
+test("support chat returns a bot reply", async () => {
+  const res = await api("POST", "/api/support/messages", {
+    token: tokens.user,
+    body: { text: "My deposit is not credited" },
+  });
+  assert.equal(res.status, 200);
+  const last = res.body.messages[res.body.messages.length - 1];
+  assert.equal(last.from, "bot");
+  assert.match(last.text, /UTR|deposit/i);
+});
+
+test("payout cards can be added and removed", async () => {
+  const added = await api("POST", "/api/cards", {
+    token: tokens.user,
+    body: { kind: "upi", upi: "test@okaxis", holder: "Test Customer" },
+  });
+  assert.equal(added.status, 201);
+
+  const removed = await api("DELETE", `/api/cards/${added.body.card.id}`, { token: tokens.user });
+  assert.equal(removed.status, 200);
+
+  const list = await api("GET", "/api/cards", { token: tokens.user });
+  assert.equal(list.body.cards.some((c) => c.id === added.body.card.id), false);
+});
+
+/* ---------------- admin: user administration ---------------- */
+
+test("admin can filter, page and export users", async () => {
+  const list = await api("GET", "/api/admin/users?role=user&limit=5", { token: tokens.admin });
+  assert.equal(list.status, 200);
+  assert.ok(list.body.total >= 10);
+  assert.ok(list.body.users.length <= 5);
+  assert.ok(list.body.users.every((u) => u.role === "user"));
+  for (const key of ["active", "frozen", "closed", "kycPending", "staff"]) {
+    assert.ok(key in list.body.counts, `missing count ${key}`);
+  }
+
+  const csv = await api("GET", "/api/admin/export/users.csv", { token: tokens.admin });
+  assert.equal(csv.status, 200);
+  assert.match(csv.body.raw, /user_id,name,phone,role,status/);
+});
+
+test("admin can inspect a user in detail", async () => {
+  const trader = (await api("GET", "/api/state", { token: tokens.trader })).body.state.user;
+  const res = await api("GET", `/api/admin/users/${trader.id}`, { token: tokens.admin });
+  assert.equal(res.status, 200);
+  assert.ok(Array.isArray(res.body.sessions));
+  assert.ok(Array.isArray(res.body.notes));
+  assert.ok(Array.isArray(res.body.ledger));
+  assert.ok(res.body.orderStats.total >= 1);
+  assert.equal(res.body.user.id, trader.id);
+});
+
+test("admin can freeze, unfreeze and reset a password", async () => {
+  const trader = (await api("GET", "/api/state", { token: tokens.trader })).body.state.user;
+
+  const noReason = await api("POST", `/api/admin/users/${trader.id}/status`, {
+    token: tokens.admin,
+    body: { status: "frozen" },
+  });
+  assert.equal(noReason.status, 400);
+
+  const froze = await api("POST", `/api/admin/users/${trader.id}/status`, {
+    token: tokens.admin,
+    body: { status: "frozen", reason: "test hold" },
+  });
+  assert.equal(froze.status, 200);
+  assert.equal((await api("GET", "/api/state", { token: tokens.trader })).status, 401);
+
+  const blocked = await api("POST", "/api/auth/login", {
+    body: { phone: "9812345678", password: "trader123" },
+  });
+  assert.equal(blocked.status, 403);
+
+  const reopened = await api("POST", `/api/admin/users/${trader.id}/status`, {
+    token: tokens.admin,
+    body: { status: "active" },
+  });
+  assert.equal(reopened.status, 200);
+  const back = await api("POST", "/api/auth/login", {
+    body: { phone: "9812345678", password: "trader123" },
+  });
+  assert.equal(back.status, 200);
+  tokens.trader = back.body.token;
+
+  const reset = await api("POST", `/api/admin/users/${trader.id}/password`, {
+    token: tokens.admin,
+    body: {},
+  });
+  assert.equal(reset.status, 200);
+  assert.equal(reset.body.generated, true);
+  assert.ok(reset.body.password.length >= 8);
+  assert.equal((await api("GET", "/api/state", { token: tokens.trader })).status, 401);
+
+  const newLogin = await api("POST", "/api/auth/login", {
+    body: { phone: "9812345678", password: reset.body.password },
+  });
+  assert.equal(newLogin.status, 200);
+  tokens.trader = newLogin.body.token;
+});
+
+test("admin can set VIP level, limits and private notes", async () => {
+  const trader = (await api("GET", "/api/state", { token: tokens.trader })).body.state.user;
+
+  const vip = await api("POST", `/api/admin/users/${trader.id}/vip`, {
+    token: tokens.admin,
+    body: { vip: 3 },
+  });
+  assert.equal(vip.status, 200);
+
+  const limits = await api("POST", `/api/admin/users/${trader.id}/limits`, {
+    token: tokens.admin,
+    body: { withdrawDailyLimit: 100_000 },
+  });
+  assert.equal(limits.status, 200);
+  assert.equal(limits.body.limits.withdrawDailyLimit, 100_000);
+
+  const note = await api("POST", `/api/admin/users/${trader.id}/notes`, {
+    token: tokens.admin,
+    body: { body: "Called about KYC" },
+  });
+  assert.equal(note.status, 201);
+
+  const detail = await api("GET", `/api/admin/users/${trader.id}`, { token: tokens.admin });
+  assert.equal(detail.body.user.vip, 3);
+  assert.equal(detail.body.limits.withdrawDailyLimit, 100_000);
+  assert.equal(detail.body.notes[0].body, "Called about KYC");
+
+  // clearing the override falls back to the platform default
+  const cleared = await api("POST", `/api/admin/users/${trader.id}/limits`, {
+    token: tokens.admin,
+    body: { withdrawDailyLimit: null },
+  });
+  assert.equal(cleared.status, 200);
+  assert.equal("withdrawDailyLimit" in cleared.body.limits, false);
+});
+
+test("admin can edit a customer profile and send them a notification", async () => {
+  const trader = (await api("GET", "/api/state", { token: tokens.trader })).body.state.user;
+
+  const bad = await api("POST", `/api/admin/users/${trader.id}/profile`, {
+    token: tokens.admin,
+    body: { name: "Trader Renamed", email: "not-an-email" },
+  });
+  assert.equal(bad.status, 400);
+
+  const updated = await api("POST", `/api/admin/users/${trader.id}/profile`, {
+    token: tokens.admin,
+    body: { name: "Trader Renamed", email: "trader@example.com" },
+  });
+  assert.equal(updated.status, 200);
+  assert.equal(updated.body.user.name, "Trader Renamed");
+
+  const notify = await api("POST", `/api/admin/users/${trader.id}/notify`, {
+    token: tokens.admin,
+    body: { title: "Payout sent", body: "Your withdrawal is on the way." },
+  });
+  assert.equal(notify.status, 201);
+
+  const inbox = await api("GET", "/api/notifications", { token: tokens.trader });
+  assert.equal(inbox.status, 200);
+  assert.ok(inbox.body.notifications.some((n) => n.title === "Payout sent"));
+});
+
+test("admin can open a KYC document but customers cannot", async () => {
+  const trader = (await api("GET", "/api/state", { token: tokens.trader })).body.state.user;
+
+  const submitted = await api("POST", "/api/me/kyc", {
+    token: tokens.trader,
+    body: {
+      documents: [
+        { kind: "pan", fileName: "pan.png", dataUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==" },
+      ],
+    },
+  });
+  assert.equal(submitted.status, 200);
+
+  const detail = await api("GET", `/api/admin/users/${trader.id}`, { token: tokens.admin });
+  const doc = detail.body.kycDocs[0];
+  assert.ok(doc && doc.has_file === 1);
+
+  const denied = await api("GET", `/api/admin/kyc/${doc.id}`, { token: tokens.trader });
+  assert.equal(denied.status, 403);
+
+  const view = await api("GET", `/api/admin/kyc/${doc.id}`, { token: tokens.admin });
+  assert.equal(view.status, 200);
+  assert.match(view.body.document.dataUrl, /^data:image\/png/);
+});
+
+test("staff accounts can be created by an admin and are role limited", async () => {
+  const finance = await api("POST", "/api/admin/login", {
+    body: { phone: "9000000002", password: "Test-Finance-2026!" },
+  });
+  assert.equal(finance.status, 200);
+  tokens.finance = finance.body.token;
+
+  const denied = await api("POST", "/api/admin/staff", {
+    token: tokens.finance,
+    body: { name: "Nope", phone: "9555000111", password: "longpassword1", role: "support" },
+  });
+  assert.equal(denied.status, 403);
+
+  const created = await api("POST", "/api/admin/staff", {
+    token: tokens.admin,
+    body: { name: "Support Two", phone: "9555000111", password: "longpassword1", role: "support" },
+  });
+  assert.equal(created.status, 201);
+  const id = created.body.staff.id;
+
+  const login = await api("POST", "/api/admin/login", {
+    body: { phone: "9555000111", password: "longpassword1" },
+  });
+  assert.equal(login.status, 200);
+  const supportToken = login.body.token;
+
+  assert.equal((await api("GET", "/api/admin/users", { token: supportToken })).status, 200);
+  assert.equal((await api("GET", "/api/admin/ledger", { token: supportToken })).status, 403);
+  assert.equal((await api("GET", "/api/admin/reconciliation", { token: supportToken })).status, 403);
+
+  const closed = await api("POST", `/api/admin/users/${id}/status`, {
+    token: tokens.admin,
+    body: { status: "closed", reason: "test cleanup" },
+  });
+  assert.equal(closed.status, 200);
+  assert.equal(
+    (await api("POST", "/api/admin/login", { body: { phone: "9555000111", password: "longpassword1" } })).status,
+    403
+  );
+});
+
+test("reconciliation adds up and balances the accounting equation", async () => {
+  const res = await api("GET", "/api/admin/reconciliation", { token: tokens.admin });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.imbalance, 0);
+
+  const currencies = res.body.currencies.map((c) => c.currency).sort();
+  assert.deepEqual(currencies, ["INR", "USDT"]);
+  for (const c of res.body.currencies) {
+    const rhs = c.liabilities + c.equity + c.revenue - c.expense;
+    assert.equal(c.assets, rhs, `${c.currency}: assets ${c.assets} vs ${rhs}`);
+  }
+  assert.ok(res.body.customerFunds.some((f) => f.currency === "INR"));
+  assert.ok(Array.isArray(res.body.accounts) && res.body.accounts.length > 5);
+});
+
+test("new admin tools are closed to regular users", async () => {
+  for (const path of ["/api/admin/reconciliation", "/api/admin/users", "/api/admin/export/orders.csv"]) {
+    assert.equal((await api("GET", path, { token: tokens.user })).status, 403, path);
+  }
+});
+
+test("all ledger journals balance", async () => {
+  const rows = all(
+    `SELECT journal_id, currency, SUM(amount) AS s
+       FROM postings GROUP BY journal_id, currency
+      HAVING s != 0`
+  );
+  assert.deepEqual(rows, []);
+});
+
+/* ---------------- security hardening ---------------- */
+
+test("security headers are set on API and HTML responses", async () => {
+  const apiRes = await fetch(base + "/api/health");
+  assert.equal(apiRes.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(apiRes.headers.get("x-frame-options"), "DENY");
+  assert.match(apiRes.headers.get("content-security-policy") || "", /script-src 'self'/);
+  assert.match(apiRes.headers.get("cache-control") || "", /no-store/);
+
+  const page = await fetch(base + "/");
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get("content-security-policy") || "", /default-src 'self'/);
+});
+
+test("weak and common passwords are rejected at registration", async () => {
+  const res = await api("POST", "/api/auth/register", {
+    body: { name: "Weak User", phone: "9777000101", password: "password123" },
+  });
+  assert.equal(res.status, 400);
+  assert.match(res.body.error.message, /common|predictable/i);
+});
+
+test("repeated failed logins lock the account temporarily", async () => {
+  const phone = "9777000122";
+  const created = await api("POST", "/api/auth/register", {
+    body: { name: "Lock Test", phone, password: "correct-horse-1" },
+  });
+  assert.equal(created.status, 201);
+
+  for (let i = 0; i < 5; i++) {
+    const bad = await api("POST", "/api/auth/login", {
+      body: { phone, password: "definitely-wrong" },
+    });
+    assert.equal(bad.status, 401, `attempt ${i + 1}`);
+  }
+  const locked = await api("POST", "/api/auth/login", {
+    body: { phone, password: "correct-horse-1" },
+  });
+  assert.equal(locked.status, 429);
+  assert.match(locked.body.error.message, /Too many failed/i);
+});

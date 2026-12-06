@@ -1,0 +1,27 @@
+[Unit]
+Description=MeteorPay API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=meteorpay
+Group=meteorpay
+WorkingDirectory=/opt/meteorpay/meteorpay-api
+EnvironmentFile=/opt/meteorpay/meteorpay-api/.env
+ExecStart=/usr/bin/node src/server.js
+Restart=always
+RestartSec=3
+KillSignal=SIGTERM
+TimeoutStopSec=10
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/meteorpay
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

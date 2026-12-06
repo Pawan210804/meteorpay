@@ -1,0 +1,23 @@
+# Caddy terminates TLS automatically (Let's Encrypt) and proxies everything to
+# the API, which serves both the mobile app and /admin on the same origin.
+#
+# Set DOMAIN in .env. When DOMAIN is localhost or an IP, Caddy uses its internal
+# CA, so the browser will warn until you trust it - use a real domain in production.
+
+{$DOMAIN:localhost} {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "geolocation=(), microphone=(), camera=()"
+		-Server
+	}
+
+	# Static assets: let the browser cache them, but revalidate the HTML.
+	@html path / /index.html /admin /admin/ /admin/index.html
+	header @html Cache-Control "no-cache"
+
+	reverse_proxy api:4000
+}

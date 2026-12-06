@@ -1,0 +1,49 @@
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Inside the container the server must listen on all interfaces and the
+      # database lives on the mounted volume.
+      HOST: 0.0.0.0
+      PORT: "4000"
+      DB_FILE: /data/meteorpay.db
+      FRONTEND_DIR: /frontend
+    ports:
+      # Loopback only: Caddy is the public entry point. Handy for debugging.
+      - "127.0.0.1:4000:4000"
+    volumes:
+      - meteorpay-data:/data
+      - ../meteorpay-web:/frontend:ro
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:4000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  meteorpay-data:
+  caddy-data:
+  caddy-config:

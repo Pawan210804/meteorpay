@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+
+# Runtime data (contains customer records and password hashes)
+meteorpay-api/data/
+meteorpay-api/backups/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+!.env.production.example
+
+# Logs and test output
+*.log
+coverage/
+test-results/
+playwright-report/
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

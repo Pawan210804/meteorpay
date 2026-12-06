@@ -1,0 +1,5 @@
+{
+  "service": "meteorpay-web-demo",
+  "ok": true,
+  "note": "Static demo build. When meteorpay-api serves this app it answers /api/health first, so the client switches to remote mode."
+}
