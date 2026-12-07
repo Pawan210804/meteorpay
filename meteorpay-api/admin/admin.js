@@ -1466,7 +1466,7 @@
 
     if (act === "export-users") {
       try {
-        await download("/export/users.csv", "meteorpay-users.csv");
+        await download("/export/users.csv", "xpay-users.csv");
         toast("Users exported");
       } catch (err) {
         toast(err.message, true);
@@ -1481,7 +1481,7 @@
         ...(S.filters.orderQuery ? { q: S.filters.orderQuery } : {}),
       });
       try {
-        await download("/export/orders.csv?" + qs, "meteorpay-orders.csv");
+        await download("/export/orders.csv?" + qs, "xpay-orders.csv");
         toast("Orders exported");
       } catch (err) {
         toast(err.message, true);
