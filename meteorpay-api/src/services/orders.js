@@ -38,7 +38,7 @@ function serialize(o) {
   else if (o.type === "sell" || o.type === "withdraw") delta = -Number(o.amount);
   else if (o.type === "recharge") delta = Number(o.amount);
 
-  const title = o.type === "buy" && meta.store ? "Offline deposit" : TITLES[o.type] || "Order";
+  const title = TITLES[o.type] || "Order";
 
   return {
     id: o.public_id,

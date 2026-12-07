@@ -11,7 +11,7 @@
   };
 
   MP.statusChip = function (status) {
-    const map = { success: ["success", "Completed"], pending: ["pending", "Pending"], failed: ["failed", "Failed"], processing: ["pending", "Processing"] };
+    const map = { success: ["success", "Completed"], completed: ["success", "Completed"], pending: ["pending", "Processing"], under_review: ["pending", "Processing"], awaiting_payment: ["pending", "Processing"], processing: ["pending", "Processing"], rejected: ["failed", "Rejected"], failed: ["failed", "Failed"] };
     const [cls, label] = map[status] || ["", status];
     return `<span class="chip ${cls}">${label}</span>`;
   };

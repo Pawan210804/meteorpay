@@ -550,7 +550,7 @@
         <div class="kv"><span class="k">Order ID</span><span class="v">${tx.id}</span></div>
         <div class="kv"><span class="k">Amount paid</span><span class="v">₹${MP.fmt(amount, 0)}</span></div>
         <div class="kv"><span class="k">Bonus</span><span class="v text-green">+ ₹${bonus}</span></div>
-        <div class="kv"><span class="k">Status</span><span class="v">${MP.statusChip("pending")}</span></div>
+        <div class="kv"><span class="k">Status</span><span class="v">${MP.statusChip(tx.status || "pending")}</span></div>
       </div>`,
       "public/success.png"
     ));
@@ -615,7 +615,7 @@
         <div class="kv"><span class="k">Order ID</span><span class="v">${tx.id}</span></div>
         <div class="kv"><span class="k">Fee</span><span class="v">₹${MP.fmt(fee)}</span></div>
         <div class="kv"><span class="k">You receive</span><span class="v text-green">${MP.fmt(usdt)} USDT</span></div>
-        <div class="kv"><span class="k">Status</span><span class="v">${MP.statusChip("pending")}</span></div>
+        <div class="kv"><span class="k">Status</span><span class="v">${MP.statusChip(tx.status || "pending")}</span></div>
       </div>`
     ));
   }
@@ -646,7 +646,7 @@
         <div class="kv"><span class="k">Order ID</span><span class="v">${tx.id}</span></div>
         <div class="kv"><span class="k">Network</span><span class="v">${net}</span></div>
         <div class="kv"><span class="k">Expected credit</span><span class="v text-green">${MP.fmt(amount)} USDT</span></div>
-        <div class="kv"><span class="k">Status</span><span class="v">${MP.statusChip("pending")}</span></div>
+        <div class="kv"><span class="k">Status</span><span class="v">${MP.statusChip(tx.status || "pending")}</span></div>
       </div>`
     ));
   }
@@ -690,14 +690,14 @@
   function showWithdrawSuccess(tx, amount, fee, net, label) {
     const receive = label === "USDT" ? `${MP.fmt(net / MP.RATE_USDT)} USDT` : `₹${MP.fmt(net)}`;
     openModal(successModal(
-      "Withdrawal requested",
-      `Your withdrawal of <b>₹${MP.fmt(amount, 0)}</b> has been submitted. You will receive <b>${receive}</b> after the 1.5% fee.`,
+      "Withdrawal processing",
+      `Your withdrawal of <b>₹${MP.fmt(amount, 0)}</b> is processing and waiting for admin approval. You will receive <b>${receive}</b> after approval and the 1.5% fee.`,
       `<div class="card-flat mt16" style="text-align:left">
         <div class="kv"><span class="k">Order ID</span><span class="v">${tx.id}</span></div>
         <div class="kv"><span class="k">Method</span><span class="v">${label}</span></div>
         <div class="kv"><span class="k">Fee</span><span class="v">₹${MP.fmt(fee)}</span></div>
         <div class="kv"><span class="k">You receive</span><span class="v text-green">${receive}</span></div>
-        <div class="kv"><span class="k">Status</span><span class="v">${MP.statusChip("pending")}</span></div>
+        <div class="kv"><span class="k">Status</span><span class="v">${MP.statusChip(tx.status || "pending")}</span></div>
       </div>`
     ));
   }
@@ -729,7 +729,7 @@
         <div class="kv"><span class="k">Order ID</span><span class="v">${tx.id}</span></div>
         <div class="kv"><span class="k">Store</span><span class="v">#MP-204</span></div>
         <div class="kv"><span class="k">Bonus RP</span><span class="v text-green">+ ₹${bonus}</span></div>
-        <div class="kv"><span class="k">Status</span><span class="v">${MP.statusChip("pending")}</span></div>
+        <div class="kv"><span class="k">Status</span><span class="v">${MP.statusChip(tx.status || "pending")}</span></div>
       </div>`
     ));
   }
