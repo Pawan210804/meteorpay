@@ -23,6 +23,9 @@ test-results/
 playwright-report/
 dist/
 
+# Netlify CLI link state (contains the site id, machine-specific)
+.netlify/
+
 # Editor and OS files
 .DS_Store
 Thumbs.db

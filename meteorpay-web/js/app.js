@@ -1204,6 +1204,8 @@
   }
 
   function bootRemote() {
+    updateClock();
+    setInterval(updateClock, 15000);
     if (MP.token && S.loggedIn) {
       MP.ui.stack = ["home"];
       MP.go("home");

@@ -82,16 +82,6 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 .phone[data-status="light"] .statusbar { color: #fff; }
 .status-time { letter-spacing: .2px; }
-.status-icons { display: flex; align-items: center; gap: 5px; }
-.status-signal { display: flex; align-items: flex-end; gap: 2px; height: 12px; }
-.status-signal i { width: 3px; background: currentColor; border-radius: 1px; display: block; }
-.status-signal i:nth-child(1) { height: 4px; }
-.status-signal i:nth-child(2) { height: 6px; }
-.status-signal i:nth-child(3) { height: 9px; }
-.status-signal i:nth-child(4) { height: 12px; }
-.status-battery { width: 22px; height: 11px; border: 1.4px solid currentColor; border-radius: 3px; padding: 1.5px; position: relative; display: block; }
-.status-battery::after { content: ""; position: absolute; right: -3.5px; top: 3px; width: 2px; height: 5px; background: currentColor; border-radius: 0 1px 1px 0; }
-.status-battery span { display: block; width: 75%; height: 100%; background: currentColor; border-radius: 1px; }
 
 /* ---------- screen scroll ---------- */
 .screen {
