@@ -695,7 +695,7 @@ router.get("/reconciliation", requireAuth, requireFinance, (req, res) => {
     "SELECT COUNT(*) AS count, COALESCE(SUM(net),0) AS amount FROM orders WHERE type='withdraw' AND status IN ('pending','processing')"
   );
   const collections = get(
-    "SELECT COUNT(*) AS count, COALESCE(SUM(amount),0) AS amount FROM orders WHERE type IN ('buy','offline') AND status IN ('awaiting_payment','under_review','pending','processing')"
+    "SELECT COUNT(*) AS count, COALESCE(SUM(amount),0) AS amount FROM orders WHERE type = 'buy' AND status IN ('awaiting_payment','under_review','pending','processing')"
   );
   const fees = get(
     "SELECT COALESCE(SUM(fee),0) AS amount FROM orders WHERE status='completed' AND completed_at >= ?",

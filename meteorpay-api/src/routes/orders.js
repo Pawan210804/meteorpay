@@ -67,23 +67,10 @@ router.post("/buy", idempotent((req, res, next) => {
   }
 }));
 
-router.post("/offline", idempotent((req, res, next) => {
-  try {
-    const body = req.body || {};
-    const amount = Number(body.amount);
-    if (!Number.isFinite(amount) || amount <= 0) throw errors.badRequest("Enter a valid amount.");
-    const order = orders.createBuy(req.user, {
-      amountRupees: amount,
-      method: "store",
-      utr: body.utr,
-      note: body.note,
-      store: true,
-    });
-    respond(res, order);
-  } catch (err) {
-    next(err);
-  }
-}));
+/* Legacy offline deposits are retired; use Buy and History instead. */
+router.post("/offline", (req, res, next) => {
+  next(errors.notFound("Offline recharge has been retired. Use Buy to add RP and History to view transactions."));
+});
 
 router.post("/sell", idempotent((req, res, next) => {
   try {

@@ -69,14 +69,14 @@
       ["home", "Home", "home"],
       ["buy", "Buy", "buy"],
       ["withdraw", "Withdraw", "withdraw"],
-      ["offline", "Offline", "offline"],
+      ["records", "History", "records"],
       ["mine", "Mine", "mine"],
     ];
     return items
       .map(([id, label, icon]) => {
         const on = active === id;
         return `<button class="nav-item ${on ? "active" : ""}" data-nav="${id}" aria-label="${label}">
-          <img class="nav-icon" src="${A(`bar/${icon}${on ? "_active" : ""}.png`)}" alt="" />
+          <img class="nav-icon" src="${A(`bar/${icon === "records" ? "buy" : icon}${on ? "_active" : ""}.png`)}" alt="" />
           <span>${label}</span>
         </button>`;
       })
@@ -385,8 +385,9 @@
     </div>`;
   };
 
-  /* ---------- offline ---------- */
+  /* ---------- legacy offline route ---------- */
   MP.screens.offline = function () {
+    return MP.screens.records();
     const orders = S.transactions.filter((t) => t.type === "buy" || t.type === "recharge").slice(0, 4);
     return `<div class="screen-inner">
       ${MP.appbar("Offline Recharge", { sub: "Deposit at a partner store", right: `<button class="icon-btn" data-nav="support" aria-label="Help">${MP.icon("headset", 17)}</button>` })}
@@ -432,8 +433,8 @@
         </div>
 
         <div class="section">
-          <div class="section-head"><div class="section-title">Offline deposits</div><button class="link" data-nav="records">View all</button></div>
-          ${orders.length ? `<div class="list">${orders.map((t) => `<div>${MP.txRow(t)}</div>`).join("")}</div>` : MP.empty("emptyData/ic_no_order.png", "No offline deposits", "Your partner store deposits will appear here.")}
+          <div class="section-head"><div class="section-title">Deposit history</div><button class="link" data-nav="records">View all</button></div>
+          ${orders.length ? `<div class="list">${orders.map((t) => `<div>${MP.txRow(t)}</div>`).join("")}</div>` : MP.empty("emptyData/ic_no_order.png", "No deposits yet", "Your deposit history will appear here.")}
         </div>
       </div>
     </div>`;

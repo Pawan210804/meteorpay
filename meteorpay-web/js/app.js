@@ -1064,7 +1064,6 @@
       case "confirm-sell": confirmSell(Number(actionEl.dataset.amount)); break;
       case "recharge-submit": rechargeSubmit(); break;
       case "withdraw-submit": withdrawSubmit(); break;
-      case "offline-submit": offlineSubmit(); break;
       case "claim-day": claimDay(Number(actionEl.dataset.day)); break;
       case "claim-invite": claimInvite(Number(actionEl.dataset.level), Number(actionEl.dataset.reward)); break;
       case "open-share": openShare(); break;
