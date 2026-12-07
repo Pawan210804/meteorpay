@@ -1,6 +1,6 @@
-# MeteorPay API + Back Office
+# X Pay API + Back Office
 
-The backend behind the MeteorPay mobile web app: authentication, a double-entry ledger,
+The backend behind the X Pay mobile web app: authentication, a double-entry ledger,
 buy/sell/recharge/withdraw order flow, team rebates, rewards, support chat, and a
 maker-checker admin console.
 

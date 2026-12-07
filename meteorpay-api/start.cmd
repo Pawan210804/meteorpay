@@ -20,7 +20,7 @@ rem Open the back office once the server has had a moment to boot.
 start "" cmd /c "timeout /t 3 >nul & start "" http://127.0.0.1:4000/admin"
 
 echo.
-echo   MeteorPay is starting. Keep this window open.
+echo   X Pay is starting. Keep this window open.
 echo   App        http://127.0.0.1:4000/
 echo   Back office http://127.0.0.1:4000/admin
 echo.

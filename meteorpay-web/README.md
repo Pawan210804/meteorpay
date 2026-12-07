@@ -1,6 +1,6 @@
-# MeteorPay - Mobile Web App
+# X Pay - Mobile Web App
 
-A mobile-first MeteorPay client (USDT <-> RP exchange) built as a single-page web app
+A mobile-first X Pay client (USDT <-> RP exchange) built as a single-page web app
 using the product's image assets. The app is served by `meteorpay-api` and every account
 action is backed by the real API: authentication, double-entry ledger, orders, team
 rebates, rewards and support.

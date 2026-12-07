@@ -1,4 +1,4 @@
-# Deploying MeteorPay
+# Deploying X Pay
 
 This app is a **single Node process plus a SQLite file**. That shape decides where it
 can run.

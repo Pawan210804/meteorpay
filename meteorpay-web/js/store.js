@@ -1,4 +1,4 @@
-/* MeteorPay — session state, formatting helpers and shared utilities */
+/* X Pay — session state, formatting helpers and shared utilities */
 (function () {
   const RATE_USDT = 90; // fallback; the API snapshot supplies the live rate
   const h = 3600e3, d = 86400e3;

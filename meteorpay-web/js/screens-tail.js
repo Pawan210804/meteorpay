@@ -1,4 +1,4 @@
-/* MeteorPay — settings, profile, cards, security, support, legal */
+/* X Pay — settings, profile, cards, security, support, legal */
 (function () {
   const MP = (window.MP = window.MP || {});
   const S = MP.state;
@@ -52,13 +52,13 @@
         <div class="settings-group" style="margin-bottom:16px">
           ${row("headset", "green", "Help & live chat", "Online", "", "support")}
           ${row("play", "gold", "Video tutorials", "", "", "tutorial")}
-          ${row("info", "", "About MeteorPay", "v4.9.7", "", "about")}
+          ${row("info", "", "About X Pay", "v4.9.7", "", "about")}
           ${row("list", "", "Terms & conditions", "", "", "terms")}
           ${row("lock", "", "Privacy policy", "", "", "privacy")}
         </div>
 
         <button class="btn btn-danger btn-block mt8" data-action="logout">${MP.icon("logout", 16)} Log out</button>
-        <div class="version">MeteorPay v4.9.7 · Build 497</div>
+        <div class="version">X Pay v4.9.7 · Build 497</div>
       </div>
     </div>`;
   };
@@ -125,7 +125,7 @@
             <div class="row gap8 mt12"><span class="chip success">Verified</span><span class="chip">${MP.esc(c.holder)}</span><button class="btn btn-xs btn-danger" style="margin-left:auto" data-action="remove-card" data-id="${MP.esc(c.id)}">${MP.icon("trash", 11)} Remove</button></div>
           </div>`).join("") : MP.empty("emptyData/ic_no_bank_card.png", "No payout account", "Add a bank account or UPI ID to withdraw your balance.")}
         <button class="btn btn-primary btn-block mt12" data-action="open-addcard">${MP.icon("plus", 17)} Add bank / UPI</button>
-        <div class="info-note mt16">${MP.icon("shield", 15)}<span>Payout accounts are verified before your first withdrawal. Names must match your MeteorPay profile.</span></div>
+        <div class="info-note mt16">${MP.icon("shield", 15)}<span>Payout accounts are verified before your first withdrawal. Names must match your X Pay profile.</span></div>
       </div>
     </div>`;
   };
@@ -182,7 +182,7 @@
             </div>
             <div class="list-row">
               <span class="li-icon gray">${MP.icon("phone", 17)}</span>
-              <span class="grow"><span class="li-title" style="display:block">Android device</span><span class="li-sub" style="display:block">MeteorPay app · 2 days ago</span></span>
+              <span class="grow"><span class="li-title" style="display:block">Android device</span><span class="li-sub" style="display:block">X Pay app · 2 days ago</span></span>
               <button class="btn btn-xs btn-danger" data-action="toast" data-msg="Device removed">Remove</button>
             </div>
           </div>
@@ -198,7 +198,7 @@
         <div class="chat-head">
           <button class="back-btn" data-back>${MP.icon("back", 20)}</button>
           <span class="avatar avatar-md"><img src="${A("app/MeteorPay/serviceIcon.png")}" alt="" /></span>
-          <div><div style="font-size:13.5px;font-weight:800">MeteorPay Support</div><div class="online"><i></i> Online · replies in ~1 min</div></div>
+          <div><div style="font-size:13.5px;font-weight:800">X Pay Support</div><div class="online"><i></i> Online · replies in ~1 min</div></div>
           <button class="icon-btn" style="margin-left:auto" data-action="toast" data-msg="Use live chat to reach support">${MP.icon("phone", 17)}</button>
         </div>
         <div class="chat-body" id="chatBody">
@@ -220,11 +220,11 @@
 
   MP.screens.about = function () {
     return `<div class="screen-inner">
-      ${MP.appbar("About MeteorPay")}
+      ${MP.appbar("About X Pay")}
       <div class="page">
         <div class="card center" style="padding:26px 18px">
-          <img src="${A("app/MeteorPay/appLogo.png")}" alt="MeteorPay" style="width:82px;height:82px;border-radius:22px;margin:0 auto;box-shadow:0 12px 28px rgba(50,40,120,.25)" />
-          <div style="font-size:20px;font-weight:900;margin-top:12px">MeteorPay</div>
+          <img src="${A("app/MeteorPay/appLogo.png")}" alt="X Pay" style="width:82px;height:82px;border-radius:22px;margin:0 auto;box-shadow:0 12px 28px rgba(50,40,120,.25)" />
+          <div style="font-size:20px;font-weight:900;margin-top:12px">X Pay</div>
           <div class="tiny muted mt4">Version 4.9.7 · Build 497</div>
           <div class="small muted mt12" style="line-height:1.7">Buy and sell RP, deposit USDT, grow your team and withdraw earnings — all in one secure app.</div>
           <div class="row center gap8 mt16" style="justify-content:center">
@@ -243,15 +243,15 @@
 
         <div class="section">
           <div class="card">
-            <div class="row between"><span class="tiny muted">Official website</span><span class="bold small">meteorpay.app</span></div>
+            <div class="row between"><span class="tiny muted">Official website</span><span class="bold small">xpay.app</span></div>
             <div class="divider"></div>
-            <div class="row between"><span class="tiny muted">Support email</span><span class="bold small">help@meteorpay.app</span></div>
+            <div class="row between"><span class="tiny muted">Support email</span><span class="bold small">help@xpay.app</span></div>
             <div class="divider"></div>
             <div class="row between"><span class="tiny muted">Service hours</span><span class="bold small">24 / 7</span></div>
           </div>
         </div>
 
-        <div class="version">© 2026 MeteorPay. All rights reserved.</div>
+        <div class="version">© 2026 X Pay. All rights reserved.</div>
       </div>
     </div>`;
   };
@@ -263,7 +263,7 @@
         <div class="card legal">
           <p class="tiny muted">Last updated: 30 November 2026</p>
           <h3>1. Acceptance of terms</h3>
-          <p>By creating an account or using MeteorPay you agree to these terms. If you do not agree, please do not use the service.</p>
+          <p>By creating an account or using X Pay you agree to these terms. If you do not agree, please do not use the service.</p>
           <h3>2. Eligibility</h3>
           <p>You must be at least 18 years old and legally permitted to use digital asset services in your jurisdiction. You are responsible for complying with local laws.</p>
           <h3>3. Account & security</h3>
@@ -277,11 +277,11 @@
           <h3>7. Prohibited activity</h3>
           <p>Fraud, money laundering, fake accounts, self-invites, abuse of promotions and use of stolen payment instruments are strictly prohibited and may result in account closure.</p>
           <h3>8. Limitation of liability</h3>
-          <p>Digital asset prices can be volatile. MeteorPay is not liable for market losses, network delays or actions of third-party payment providers.</p>
+          <p>Digital asset prices can be volatile. X Pay is not liable for market losses, network delays or actions of third-party payment providers.</p>
           <h3>9. Changes</h3>
           <p>We may update these terms. Continued use after an update constitutes acceptance of the revised terms.</p>
           <h3>10. Contact</h3>
-          <p>Questions? Reach us any time via in-app support or help@meteorpay.app.</p>
+          <p>Questions? Reach us any time via in-app support or help@xpay.app.</p>
         </div>
       </div>
     </div>`;
@@ -304,9 +304,9 @@
           <h3>Your rights</h3>
           <p>You may request access, correction or deletion of your data by contacting support. Some records may be retained where the law requires it.</p>
           <h3>Cookies</h3>
-          <p>MeteorPay stores a secure session token in your browser to keep you signed in. You can sign out at any time.</p>
+          <p>X Pay stores a secure session token in your browser to keep you signed in. You can sign out at any time.</p>
           <h3>Contact</h3>
-          <p>Privacy questions: privacy@meteorpay.app.</p>
+          <p>Privacy questions: privacy@xpay.app.</p>
         </div>
       </div>
     </div>`;

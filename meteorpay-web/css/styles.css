@@ -1,5 +1,5 @@
 /* ============================================================
-   MeteorPay — recreated mobile frontend
+   X Pay — recreated mobile frontend
    Design system + all screens
    ============================================================ */
 
@@ -548,6 +548,23 @@ textarea.input:focus { border-color: var(--primary); }
 .dots { display: flex; gap: 5px; justify-content: center; margin-top: 9px; }
 .dots i { width: 5px; height: 5px; border-radius: 99px; background: #d9dce8; transition: .25s; }
 .dots i.active { width: 16px; background: var(--primary); }
+
+/* WhatsApp support slide inside the home carousel */
+.banner-wa {
+  display: flex; align-items: center; gap: 12px; aspect-ratio: 343 / 100;
+  padding: 0 15px; box-sizing: border-box; text-decoration: none; color: #fff;
+  background: linear-gradient(118deg, #075e54 0%, #128c7e 52%, #25d366 100%);
+  position: relative; overflow: hidden;
+}
+.banner-wa::before { content: ""; position: absolute; width: 150px; height: 150px; border-radius: 50%; right: -46px; top: -58px; background: rgba(255,255,255,.13); }
+.banner-wa::after { content: ""; position: absolute; width: 84px; height: 84px; border-radius: 50%; right: 24px; bottom: -48px; background: rgba(255,255,255,.08); }
+.banner-wa > * { position: relative; z-index: 1; }
+.wa-icon { flex: 0 0 auto; width: 46px; height: 46px; border-radius: 50%; background: #fff; color: #128c7e; display: grid; place-items: center; box-shadow: 0 6px 14px rgba(3,60,48,.28); }
+.wa-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.wa-title { font-size: 10.5px; font-weight: 700; letter-spacing: .2px; opacity: .92; }
+.wa-number { font-size: 17px; font-weight: 900; letter-spacing: .3px; line-height: 1.2; }
+.wa-cta { flex: 0 0 auto; background: #fff; color: #0b6b5f; font-size: 11px; font-weight: 800; padding: 8px 12px; border-radius: 999px; box-shadow: 0 6px 14px rgba(3,60,48,.22); }
+@media (max-width: 350px) { .wa-cta { display: none; } }
 
 .quick-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .quick-item {

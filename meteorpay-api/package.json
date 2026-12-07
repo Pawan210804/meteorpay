@@ -2,7 +2,7 @@
   "name": "meteorpay-api",
   "version": "1.0.0",
   "private": true,
-  "description": "MeteorPay backend - auth, double-entry ledger, orders, team rebates, rewards, support and admin back office.",
+  "description": "X Pay backend - auth, double-entry ledger, orders, team rebates, rewards, support and admin back office.",
   "type": "commonjs",
   "main": "src/server.js",
   "scripts": {

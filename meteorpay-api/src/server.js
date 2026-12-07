@@ -149,7 +149,7 @@ if (config.bootstrapOnBoot) {
 startWorker();
 
 const server = app.listen(config.port, config.host, () => {
-  console.log(`\n  MeteorPay API  →  http://${config.host}:${config.port}`);
+  console.log(`\n  X Pay API      →  http://${config.host}:${config.port}`);
   console.log(`  Admin panel    →  http://${config.host}:${config.port}/admin`);
   console.log(`  Mobile app     →  http://${config.host}:${config.port}/`);
   console.log(`  Auto-settle    →  ${settings.one("auto_settle_seconds")}s\n`);

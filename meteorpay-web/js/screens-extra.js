@@ -1,4 +1,4 @@
-/* MeteorPay — recharge, withdraw, team, invite, ranking, award, records, tutorial */
+/* X Pay — recharge, withdraw, team, invite, ranking, award, records, tutorial */
 (function () {
   const MP = (window.MP = window.MP || {});
   const S = MP.state;
@@ -293,7 +293,7 @@
           <li>A friend counts once they complete their first RP purchase of ₹500 or more.</li>
           <li>Milestone rewards are credited to your RP balance after you tap Claim.</li>
           <li>Self-invites, fake accounts and duplicate devices are not eligible.</li>
-          <li>MeteorPay may update these rules at any time. Final interpretation applies.</li>
+          <li>X Pay may update these rules at any time. Final interpretation applies.</li>
         </ol>
       </div>
 

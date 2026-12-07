@@ -1,5 +1,5 @@
 /* ============================================================
-   MeteorPay — API adapter
+   X Pay — API adapter
    ------------------------------------------------------------
    Every account action goes to meteorpay-api: authentication,
    the double-entry ledger, orders, rewards and support. The app

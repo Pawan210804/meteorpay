@@ -1,4 +1,4 @@
-/* MeteorPay back office — vanilla JS, no build step. */
+/* X Pay back office — vanilla JS, no build step. */
 (function () {
   "use strict";
 
@@ -335,8 +335,8 @@
       <div class="shell">
         <aside class="sidebar">
           <div class="brand">
-            <div class="dot">M</div>
-            <div><b>MeteorPay</b><span>Back office</span></div>
+            <div class="dot">X</div>
+            <div><b>X Pay</b><span>Back office</span></div>
           </div>
           <nav class="nav">
             ${NAV.filter(([, , , roles]) => can(roles)).map(
@@ -392,7 +392,7 @@
     return `
       <div class="login-wrap">
         <div class="login-card">
-          <div class="login-logo"><div class="dot">M</div> MeteorPay</div>
+          <div class="login-logo"><div class="dot">X</div> X Pay</div>
           <h1>Back office</h1>
           <p class="sub">Operations, settlement and risk console. Sign in with your back-office account.</p>
           <form id="loginForm">

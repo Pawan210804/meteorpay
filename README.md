@@ -1,6 +1,6 @@
-# MeteorPay
+# X Pay
 
-A production-style MeteorPay platform: a mobile-first web app (USDT <-> RP exchange)
+A production-style X Pay platform: a mobile-first web app (USDT <-> RP exchange)
 backed by an Express + SQLite API with a double-entry ledger and a maker-checker back
 office.
 

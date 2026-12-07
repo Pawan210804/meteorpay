@@ -1,4 +1,4 @@
-/* MeteorPay — core screens */
+/* X Pay — core screens */
 (function () {
   const MP = (window.MP = window.MP || {});
   const S = MP.state;
@@ -95,8 +95,8 @@
   MP.screens = MP.screens || {};
   MP.screens.splash = function () {
     return `<div class="splash">
-      <img class="splash-logo" src="${A("app/MeteorPay/appLogo.png")}" alt="MeteorPay" />
-      <div class="splash-name">MeteorPay</div>
+      <img class="splash-logo" src="${A("app/MeteorPay/appLogo.png")}" alt="X Pay" />
+      <div class="splash-name">X Pay</div>
       <div class="splash-tag">Fast · Safe · Reliable</div>
       <div class="splash-load"><i></i><i></i><i></i></div>
     </div>`;
@@ -136,9 +136,9 @@
         <button class="login-lang" data-action="language">${MP.icon("globe", 14)} ${S.settings.language} ${MP.icon("chevronDown", 12)}</button>
       </div>
       <div class="login-logo-row">
-        <img class="login-logo" src="${A("app/MeteorPay/appLogo.png")}" alt="MeteorPay" />
+        <img class="login-logo" src="${A("app/MeteorPay/appLogo.png")}" alt="X Pay" />
         <div class="login-title">${reg ? "Create account" : "Welcome back"}</div>
-        <div class="login-sub">${reg ? "Join MeteorPay and start trading today" : "Login to continue to your account"}</div>
+        <div class="login-sub">${reg ? "Join X Pay and start trading today" : "Login to continue to your account"}</div>
       </div>
       <form id="authForm" class="login-form" novalidate>
         ${reg ? `
@@ -184,14 +184,14 @@
         </button>
       </form>
       <div class="login-switch">
-        ${reg ? "Already have an account?" : "New to MeteorPay?"}
+        ${reg ? "Already have an account?" : "New to X Pay?"}
         <b data-action="toggle-auth" data-mode="${reg ? "login" : "register"}">${reg ? "Login" : "Create account"}</b>
       </div>
-      ${MP.offline ? `<div class="form-error center mb8">MeteorPay is temporarily unavailable. Please check your connection and try again.</div>` : ""}
+      ${MP.offline ? `<div class="form-error center mb8">X Pay is temporarily unavailable. Please check your connection and try again.</div>` : ""}
       <div class="login-note">
         <b>Secure sign-in</b> — use your registered 10-digit mobile number and your account password.
       </div>
-      <div class="login-footer">By continuing you agree to our <b>Terms of Service</b> and <b>Privacy Policy</b>.<br />MeteorPay v4.9.7</div>
+      <div class="login-footer">By continuing you agree to our <b>Terms of Service</b> and <b>Privacy Policy</b>.<br />X Pay v4.9.7</div>
     </div>`;
   };
 
@@ -205,6 +205,8 @@
       { img: "home/rechargeNewBanner.png", nav: "recharge" },
       { img: "app/MeteorPay/actBanner.png", nav: "award" },
     ];
+    const waNumber = "83938 54217";
+    const waHref = "https://wa.me/918393854217?text=" + encodeURIComponent("Hi X Pay support, I need help with a USDT deposit.");
     return `<div class="screen-inner">
       <div class="hero">
         <img class="hero-bg" src="${A("home/homeBg.png")}" alt="" />
@@ -248,9 +250,17 @@
           <div class="banner" id="bannerBox">
             <div class="banner-track" id="bannerTrack">
               ${banners.map((b) => `<div class="banner-slide"><img src="${A(b.img)}" alt="" data-nav="${b.nav}" /></div>`).join("")}
+              <a class="banner-slide banner-wa" href="${waHref}" target="_blank" rel="noopener" aria-label="Chat with X Pay support on WhatsApp at +91 ${waNumber}">
+                <span class="wa-icon">${MP.icon("whatsapp", 24)}</span>
+                <span class="wa-copy">
+                  <span class="wa-title">Need help? WhatsApp us</span>
+                  <span class="wa-number">+91 ${waNumber}</span>
+                </span>
+                <span class="wa-cta">Chat</span>
+              </a>
             </div>
           </div>
-          <div class="dots" id="bannerDots">${banners.map((_, i) => `<i class="${i === 0 ? "active" : ""}"></i>`).join("")}</div>
+          <div class="dots" id="bannerDots">${Array.from({ length: banners.length + 1 }, (_, i) => `<i class="${i === 0 ? "active" : ""}"></i>`).join("")}</div>
         </div>
 
         <div class="section">
@@ -271,7 +281,7 @@
 
         <button class="rank-entry section" data-nav="ranking" style="width:100%">
           <img src="${A("rank/entrance.png")}" alt="" />
-          <div style="text-align:left"><div class="rt">MeteorPay Rankings</div><div class="rs">Climb the leaderboard · win weekly rewards</div></div>
+          <div style="text-align:left"><div class="rt">X Pay Rankings</div><div class="rs">Climb the leaderboard · win weekly rewards</div></div>
           <span class="chev" style="margin-left:auto">${MP.icon("chevron", 18)}</span>
         </button>
 
@@ -430,7 +440,7 @@
         <div class="section">
           <div class="section-head"><div class="section-title">Partner deposit details</div><span class="chip primary">Store #MP-204</span></div>
           <div class="card">
-            <div class="copy-line mb8"><div><div class="cl-label">Account name</div><div class="cl-value">MeteorPay Retail Pvt Ltd</div></div><button class="copy-btn" data-copy="MeteorPay Retail Pvt Ltd">Copy</button></div>
+            <div class="copy-line mb8"><div><div class="cl-label">Account name</div><div class="cl-value">X Pay Retail Pvt Ltd</div></div><button class="copy-btn" data-copy="X Pay Retail Pvt Ltd">Copy</button></div>
             <div class="copy-line mb8"><div><div class="cl-label">Bank account</div><div class="cl-value">5021 4478 9902 1145</div></div><button class="copy-btn" data-copy="5021447899021145">Copy</button></div>
             <div class="copy-line"><div><div class="cl-label">IFSC code</div><div class="cl-value">HDFC0002451</div></div><button class="copy-btn" data-copy="HDFC0002451">Copy</button></div>
           </div>
@@ -519,7 +529,7 @@
 
         <div class="super-banner section" data-nav="ranking">
           <img src="${A("mine/superImg.png")}" alt="" />
-          <div class="grow"><div class="st">MeteorPay VIP Club</div><div class="ss">Unlock higher limits &amp; priority settlement</div></div>
+          <div class="grow"><div class="st">X Pay VIP Club</div><div class="ss">Unlock higher limits &amp; priority settlement</div></div>
           <span class="chev">${MP.icon("chevron", 16)}</span>
         </div>
 
@@ -555,7 +565,7 @@
         </div>
 
         <button class="btn btn-danger btn-block mt16" data-action="logout">${MP.icon("logout", 17)} Log out</button>
-        <div class="version">MeteorPay v4.9.7 · Build 497</div>
+        <div class="version">X Pay v4.9.7 · Build 497</div>
       </div>
     </div>`;
   };

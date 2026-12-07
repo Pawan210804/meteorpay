@@ -1,4 +1,4 @@
-/* MeteorPay — inline SVG icon library */
+/* X Pay — inline SVG icon library */
 (function () {
   const wrap = (body, vb = "0 0 24 24") =>
     `<svg viewBox="${vb}" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;

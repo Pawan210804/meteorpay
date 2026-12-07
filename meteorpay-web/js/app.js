@@ -1,5 +1,5 @@
 /* ============================================================
-   MeteorPay — application controller
+   X Pay — application controller
    ============================================================ */
 (function () {
   const MP = (window.MP = window.MP || {});
@@ -179,7 +179,7 @@
 
   /* ---------------- QR ---------------- */
   function drawQR(canvas) {
-    const data = canvas.dataset.qr || "MeteorPay";
+    const data = canvas.dataset.qr || "X Pay";
     const ctx = canvas.getContext("2d");
     const W = canvas.width;
     ctx.fillStyle = "#fff";
@@ -279,7 +279,10 @@
 
   /* ---------------- share ---------------- */
   function inviteLink() {
-    return `https://meteorpay.app/join?ref=${S.user.inviteCode}`;
+    const origin = location.protocol === "http:" || location.protocol === "https:"
+      ? location.origin
+      : "https://xpay.app";
+    return `${origin}/?ref=${encodeURIComponent(S.user.inviteCode)}`;
   }
   function openShare() {
     const link = inviteLink();
@@ -311,11 +314,11 @@
 
   function shareTo(platform) {
     const link = inviteLink();
-    const text = `Join MeteorPay with my code ${S.user.inviteCode} and get a ₹50 welcome bonus! ${link}`;
+    const text = `Join X Pay with my code ${S.user.inviteCode} and get a ₹50 welcome bonus! ${link}`;
     if (platform === "copy") return copyText(link);
     const urls = {
       whatsapp: `https://wa.me/?text=${encodeURIComponent(text)}`,
-      telegram: `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent("Join MeteorPay with my code " + S.user.inviteCode)}`,
+      telegram: `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent("Join X Pay with my code " + S.user.inviteCode)}`,
       facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(link)}`,
     };
     if (urls[platform]) {
@@ -366,7 +369,7 @@
           btn.innerHTML = (mode === "register" ? "Create Account" : "Login") + " " + MP.icon("arrowUpRight", 18);
         }
         const target = mode === "register" ? $("#phoneError") : $("#passError");
-        const message = "MeteorPay is temporarily unavailable. Please check your connection and try again.";
+        const message = "X Pay is temporarily unavailable. Please check your connection and try again.";
         if (target) target.textContent = message;
         else MP.toast(message);
         return;
@@ -420,7 +423,7 @@
     MP.ui.pendingAmount = amount;
     const method = MP.ui.payMethod;
     const bonus = Math.round(amount * 0.02);
-    const upi = "meteorpay@ybl";
+    const upi = "xpay@ybl";
     const acct = "5021 4478 9902 1145";
     const ifsc = "HDFC0002451";
     openSheet(sheetWrap({
@@ -436,7 +439,7 @@
           <div class="copy-line mb8"><div><div class="cl-label">UPI ID</div><div class="cl-value">${MP.esc(upi)}</div></div><button class="copy-btn" data-copy="${MP.esc(upi)}">Copy</button></div>
           <div class="row gap8 mb12" style="justify-content:center"><img src="${A("recharge/i1.png")}" alt="" style="width:30px;height:30px" /><span class="tiny muted">PhonePe · GPay · Paytm · BHIM</span></div>
         ` : `
-          <div class="copy-line mb8"><div><div class="cl-label">Account name</div><div class="cl-value">MeteorPay Retail Pvt Ltd</div></div><button class="copy-btn" data-copy="MeteorPay Retail Pvt Ltd">Copy</button></div>
+          <div class="copy-line mb8"><div><div class="cl-label">Account name</div><div class="cl-value">X Pay Retail Pvt Ltd</div></div><button class="copy-btn" data-copy="X Pay Retail Pvt Ltd">Copy</button></div>
           <div class="copy-line mb8"><div><div class="cl-label">Account number</div><div class="cl-value">${MP.esc(acct)}</div></div><button class="copy-btn" data-copy="${MP.esc(acct.replace(/ /g, ""))}">Copy</button></div>
           <div class="copy-line mb12"><div><div class="cl-label">IFSC</div><div class="cl-value">${MP.esc(ifsc)}</div></div><button class="copy-btn" data-copy="${MP.esc(ifsc)}">Copy</button></div>
         `}
@@ -451,7 +454,7 @@
           <span class="u-text">Upload screenshot (optional)</span>
         </label>
         <button class="btn btn-primary btn-block mt16" data-action="confirm-buy">I have paid ₹${MP.fmt(amount, 0)}</button>
-        <div class="tiny muted center mt8">Secured by MeteorPay · never share your OTP</div>
+        <div class="tiny muted center mt8">Secured by X Pay · never share your OTP</div>
       `,
     }));
   }
@@ -972,9 +975,9 @@
       case "toggle-auth": MP.ui.authMode = actionEl.dataset.mode; MP.render(); break;
       case "toggle-password": togglePassword(); break;
       case "forgot":
-        openModal(confirmModal("Reset password", "For your security, password resets are handled by support. Email support@meteorpay.app from your registered address and we will verify your account.", "toast-reset", "Contact support"));
+        openModal(confirmModal("Reset password", "For your security, password resets are handled by support. Email support@xpay.app from your registered address and we will verify your account.", "toast-reset", "Contact support"));
         break;
-      case "toast-reset": closeModal(); MP.toast("Email support@meteorpay.app to reset your password"); break;
+      case "toast-reset": closeModal(); MP.toast("Email support@xpay.app to reset your password"); break;
       case "toggle-balance":
         S.settings.hideBalance = !S.settings.hideBalance; MP.save(); MP.render(true); break;
       case "language": languageSheet(); break;
