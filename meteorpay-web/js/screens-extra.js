@@ -56,9 +56,11 @@
             <button class="quick" data-amount="10">10</button>
             <button class="quick" data-amount="50">50</button>
             <button class="quick" data-amount="100">100</button>
+            <button class="quick" data-amount="300">300</button>
             <button class="quick" data-amount="500">500</button>
           </div>
-          <div class="amount-eq" id="rechargeEq">You will receive USDT after network confirmation</div>
+          <div class="bonus-tiers-card mt10"><b>Recharge bonuses</b><div class="tiny muted mt4">100 USDT: +₹500 RP · 300 USDT: +₹2,000 RP · 500 USDT: +₹5,000 RP</div></div>
+          <div class="amount-eq" id="rechargeEq">You will receive USDT after admin approval</div>
           <label class="label mt12">Payment proof (optional)</label>
           <label class="upload-box" id="rechargeUpload">
             <input type="file" accept="image/*" data-upload="recharge" />

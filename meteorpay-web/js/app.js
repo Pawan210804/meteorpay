@@ -639,13 +639,15 @@
   }
 
   function showRechargeSuccess(tx, amount, net) {
+    const bonus = amount >= 500 ? 5000 : amount >= 300 ? 2000 : amount >= 100 ? 500 : 0;
     openModal(successModal(
-      "Deposit submitted",
-      `Your deposit of <b>${MP.fmt(amount)} USDT</b> on <b>${net}</b> is awaiting network confirmation.`,
+      "Deposit processing",
+      `Your deposit of <b>${MP.fmt(amount)} USDT</b> on <b>${net}</b> is processing and requires admin approval. The <b>₹${MP.fmt(bonus, 0)} RP bonus</b> will be credited only after approval.`, 
       `<div class="card-flat mt16" style="text-align:left">
         <div class="kv"><span class="k">Order ID</span><span class="v">${tx.id}</span></div>
         <div class="kv"><span class="k">Network</span><span class="v">${net}</span></div>
         <div class="kv"><span class="k">Expected credit</span><span class="v text-green">${MP.fmt(amount)} USDT</span></div>
+         <div class="kv"><span class="k">RP bonus</span><span class="v text-green">+ ₹${MP.fmt(bonus, 0)}</span></div>
         <div class="kv"><span class="k">Status</span><span class="v">${MP.statusChip(tx.status || "pending")}</span></div>
       </div>`
     ));
@@ -1225,7 +1227,10 @@
     if (id === "rechargeAmount") {
       const v = Number(e.target.value || 0);
       const eq = $("#rechargeEq");
-      if (eq) eq.textContent = v > 0 ? `≈ ₹${MP.fmt(v * MP.RATE_USDT)} · credited after network confirmation` : "You will receive USDT after network confirmation";
+      if (eq) {
+        const bonus = v >= 500 ? 5000 : v >= 300 ? 2000 : v >= 100 ? 500 : 0;
+        eq.textContent = v > 0 ? `≈ ₹${MP.fmt(v * MP.RATE_USDT)} · +₹${MP.fmt(bonus, 0)} RP bonus after admin approval` : "You will receive USDT after admin approval";
+      }
       $$(".quick", e.target.closest(".card")).forEach((b) => b.classList.toggle("active", Number(b.dataset.amount) === v));
     }
   });

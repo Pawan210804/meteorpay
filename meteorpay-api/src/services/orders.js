@@ -259,6 +259,8 @@ function createRecharge(user, { amountUsdt, network, txHash }) {
 
   return tx(() => {
     guardVelocity(user.id);
+    const amountUsdt = Number(amount) / 1e6;
+    const bonusRp = amountUsdt >= 500 ? 5000_00 : amountUsdt >= 300 ? 2000_00 : amountUsdt >= 100 ? 500_00 : 0;
     const order = createOrder({
       userId: user.id,
       type: "recharge",
@@ -268,9 +270,9 @@ function createRecharge(user, { amountUsdt, network, txHash }) {
       credit: amount,
       method: net,
       utr: txHash ? String(txHash).replace(/\s/g, "") : null,
-      meta: { network: net, ref: txHash ? String(txHash).slice(0, 10) + "…" : "—" },
+      meta: { network: net, ref: txHash ? String(txHash).slice(0, 10) + "…" : "—", bonusRp: bonusRp / 100, bonusRpMinor: bonusRp },
     });
-    notifications.push(user.id, "Deposit submitted", `${money.fmtUsdt(amount)} USDT deposit on ${net} is awaiting confirmation.`, "pending");
+    notifications.push(user.id, "Deposit processing", `${money.fmtUsdt(amount)} USDT deposit on ${net} is awaiting admin approval. Any eligible RP bonus will be credited only after approval.`, "pending");
     return order;
   });
 }
@@ -405,6 +407,21 @@ function approve(orderId, actor = "system") {
           { account: ledger.userAccount(userId, "USDT", "available"), amount: -amount },
         ],
       });
+      const rechargeMeta = safeJson(order.meta) || {};
+      const bonusRp = Number(rechargeMeta.bonusRpMinor || 0);
+      if (bonusRp > 0) {
+        ledger.post({
+          ref: `recharge-bonus:${order.public_id}`,
+          kind: "recharge_bonus",
+          memo: `USDT deposit bonus ${order.public_id}`,
+          orderId: order.id,
+          createdBy: actor,
+          entries: [
+            { account: "bonus_expense", amount: bonusRp },
+            { account: ledger.userAccount(userId, "INR", "available"), amount: -bonusRp },
+          ],
+        });
+      }
     } else if (order.type === "withdraw") {
       ledger.post({
         ref: `withdraw:${order.public_id}`,
