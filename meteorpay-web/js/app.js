@@ -817,7 +817,7 @@
         <div class="kv"><span class="k">Rank 3</span><span class="v">₹2,000 RP</span></div>
         <div class="kv"><span class="k">Rank 4–10</span><span class="v">₹500 RP each</span></div>
       </div>
-      <div class="tiny muted mt12" style="text-align:left;line-height:1.6">Rewards are based on completed buy + sell volume. Prizes are credited every Monday at 12:00 IST.</div>
+      <div class="tiny muted mt12" style="text-align:left;line-height:1.6">Rewards are based on completed buy volume. Prizes are credited every Monday at 12:00 IST.</div>
       <button class="btn btn-primary btn-block mt16" data-close-modal>Got it</button>
     `));
   }

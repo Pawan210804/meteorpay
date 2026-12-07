@@ -68,7 +68,7 @@
     const items = [
       ["home", "Home", "home"],
       ["buy", "Buy", "buy"],
-      ["sell", "Sell", "sell"],
+      ["withdraw", "Withdraw", "withdraw"],
       ["offline", "Offline", "offline"],
       ["mine", "Mine", "mine"],
     ];
@@ -104,7 +104,7 @@
 
   /* ---------- onboarding ---------- */
   const OB = [
-    { img: "startPage/bg1.png", step: "01 / Payments", title: "Buy & sell RP instantly", text: "Pay securely with UPI and bank transfer. Withdraw your earnings to your account in minutes." },
+    { img: "startPage/bg1.png", step: "01 / Payments", title: "Buy RP instantly", text: "Pay securely with UPI and bank transfer. Withdraw your earnings to your account in minutes." },
     { img: "startPage/bg2.png", step: "02 / Learn", title: "Guides for every step", text: "Video tutorials make deposits, UTR verification and withdrawals simple for everyone." },
     { img: "startPage/bg3.png", step: "03 / Earn", title: "Grow with your team", text: "Invite friends, build a 3-level team and earn commission on every single trade they make." },
   ];
@@ -205,8 +205,8 @@
       { img: "home/rechargeNewBanner.png", nav: "recharge" },
       { img: "app/MeteorPay/actBanner.png", nav: "award" },
     ];
-    const waNumber = "83938 54217";
-    const waHref = "https://wa.me/918393854217?text=" + encodeURIComponent("Hi X Pay support, I need help with a USDT deposit.");
+    const tgHandle = "@Xpayofficial0";
+    const tgHref = "https://t.me/Xpayofficial0";
     return `<div class="screen-inner">
       <div class="hero">
         <img class="hero-bg" src="${A("home/homeBg.png")}" alt="" />
@@ -250,13 +250,13 @@
           <div class="banner" id="bannerBox">
             <div class="banner-track" id="bannerTrack">
               ${banners.map((b) => `<div class="banner-slide"><img src="${A(b.img)}" alt="" data-nav="${b.nav}" /></div>`).join("")}
-              <a class="banner-slide banner-wa" href="${waHref}" target="_blank" rel="noopener" aria-label="Chat with X Pay support on WhatsApp at +91 ${waNumber}">
-                <span class="wa-icon">${MP.icon("whatsapp", 24)}</span>
-                <span class="wa-copy">
-                  <span class="wa-title">Need help? WhatsApp us</span>
-                  <span class="wa-number">+91 ${waNumber}</span>
+              <a class="banner-slide banner-tg" href="${tgHref}" target="_blank" rel="noopener" aria-label="Chat with X Pay support on Telegram at ${tgHandle}">
+                <span class="tg-icon">${MP.icon("telegram", 24)}</span>
+                <span class="tg-copy">
+                  <span class="tg-title">Need help? Telegram us</span>
+                  <span class="tg-handle">${tgHandle}</span>
                 </span>
-                <span class="wa-cta">Chat</span>
+                <span class="tg-cta">Chat</span>
               </a>
             </div>
           </div>
@@ -368,58 +368,6 @@
     </div>`;
   };
 
-  /* ---------- sell ---------- */
-  MP.screens.sell = function () {
-    const orders = S.transactions.filter((t) => t.type === "sell").slice(0, 3);
-    return `<div class="screen-inner">
-      ${MP.appbar("Sell RP", { sub: "Convert RP to USDT / bank", right: `<button class="icon-btn" data-nav="records" aria-label="Records">${MP.icon("list", 17)}</button>` })}
-      <div class="page">
-        <div class="overview">
-          <img class="bg" src="${A("sellRP/overviewBg.png")}" alt="" />
-          <div class="ov-label">Available to sell</div>
-          <div class="ov-value">₹${MP.balanceVisible()}</div>
-          <div class="ov-sub">≈ ${MP.fmt(S.balances.rp / MP.RATE_USDT, 2)} USDT at today's rate</div>
-          <div class="ov-row">
-            <button class="ov-btn" data-nav="recharge">Recharge</button>
-            <button class="ov-btn" data-nav="records">Sell history</button>
-          </div>
-        </div>
-
-        <div class="amount-box mt16">
-          <div class="amount-label">Amount to sell</div>
-          <div class="amount-line"><span class="currency">₹</span><input id="sellAmount" type="number" inputmode="decimal" placeholder="0" min="100" /></div>
-          <div class="amount-eq" id="sellEq">You will receive USDT at ₹90 / USDT</div>
-          <div class="quick-amounts" data-target="sellAmount">
-            <button class="quick" data-amount="500">₹500</button>
-            <button class="quick" data-amount="1000">₹1,000</button>
-            <button class="quick" data-amount="2000">₹2,000</button>
-            <button class="quick" data-amount="5000">₹5,000</button>
-          </div>
-        </div>
-
-        <div class="card mt12">
-          <div class="kv"><span class="k">Exchange rate</span><span class="v">1 USDT = ₹${MP.RATE_USDT}.00</span></div>
-          <div class="kv"><span class="k">Processing fee</span><span class="v">2.0%</span></div>
-          <div class="kv"><span class="k">Settlement</span><span class="v">Within 30 minutes</span></div>
-          <div class="divider"></div>
-          <div class="kv total"><span class="k">You receive</span><span class="v" id="sellReceive">₹0.00</span></div>
-        </div>
-
-        <button class="btn btn-primary btn-block mt16" data-action="sell-submit">Sell RP Now ${MP.icon("arrowUpRight", 17)}</button>
-        <div class="form-error center" id="sellError"></div>
-
-        <div class="section">
-          <div class="info-note">${MP.icon("alert", 15)}<span>Ensure your UPI ID or bank account is correct. Transfers to a wrong account cannot be reversed.</span></div>
-        </div>
-
-        <div class="section">
-          <div class="section-head"><div class="section-title">Recent sells</div><button class="link" data-nav="records">View all</button></div>
-          ${orders.length ? `<div class="list">${orders.map((t) => `<div>${MP.txRow(t)}</div>`).join("")}</div>` : MP.empty("emptyData/ic_no_order.png", "No sells yet", "Your RP sell orders will appear here.")}
-        </div>
-      </div>
-    </div>`;
-  };
-
   /* ---------- offline ---------- */
   MP.screens.offline = function () {
     const orders = S.transactions.filter((t) => t.type === "buy" || t.type === "recharge").slice(0, 4);
@@ -478,7 +426,6 @@
   MP.screens.mine = function () {
     const grid = [
       ["recharge", "Recharge", "wallet", "p1"],
-      ["withdraw", "Withdraw", "banknote", "p2"],
       ["team", "My Team", "users", "p3"],
       ["invite", "Invite Rewards", "gift", "p4"],
       ["ranking", "Rankings", "trophy", "p1"],
@@ -514,7 +461,6 @@
         </div>
         <div class="balance-actions">
           <button class="btn btn-primary" data-nav="recharge">${MP.icon("plus", 16)} Recharge</button>
-          <button class="btn btn-light" data-nav="withdraw">${MP.icon("arrowUpRight", 15)} Withdraw</button>
         </div>
       </div>
 
@@ -543,7 +489,7 @@
           <div class="list">
             <button class="list-row" data-action="open-tutorial-img" data-img="usdt/t2.png">
               <span class="li-icon gold">${MP.icon("play", 17)}</span>
-              <span class="grow"><span class="li-title" style="display:block">Video tutorials</span><span class="li-sub" style="display:block">Deposit, buy, sell &amp; withdraw guides</span></span>
+              <span class="grow"><span class="li-title" style="display:block">Video tutorials</span><span class="li-sub" style="display:block">Deposit, buy &amp; withdraw guides</span></span>
               <span class="chev">${MP.icon("chevron", 17)}</span>
             </button>
             <button class="list-row" data-nav="support">

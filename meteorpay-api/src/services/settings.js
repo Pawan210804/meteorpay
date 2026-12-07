@@ -35,8 +35,8 @@ const DEFAULTS = {
   max_orders_per_hour: 10,
 
   maintenance: false,
-  support_email: "support@meteorpay.app",
-  brand: "MeteorPay",
+  support_email: "support@xpay.app",
+  brand: "X Pay",
   version: "1.0.0",
 };
 

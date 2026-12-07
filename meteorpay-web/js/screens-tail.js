@@ -226,7 +226,7 @@
           <img src="${A("app/MeteorPay/appLogo.png")}" alt="X Pay" style="width:82px;height:82px;border-radius:22px;margin:0 auto;box-shadow:0 12px 28px rgba(50,40,120,.25)" />
           <div style="font-size:20px;font-weight:900;margin-top:12px">X Pay</div>
           <div class="tiny muted mt4">Version 4.9.7 · Build 497</div>
-          <div class="small muted mt12" style="line-height:1.7">Buy and sell RP, deposit USDT, grow your team and withdraw earnings — all in one secure app.</div>
+          <div class="small muted mt12" style="line-height:1.7">Buy RP, deposit USDT, grow your team and withdraw earnings — all in one secure app.</div>
           <div class="row center gap8 mt16" style="justify-content:center">
             <span class="chip primary">Fast</span><span class="chip success">Secure</span><span class="chip gold">24/7 Support</span>
           </div>

@@ -110,5 +110,5 @@
     );
   };
   MP.rate = function (usdt = 1) { return usdt * RATE_USDT; };
-  MP.isRoot = function (screen) { return ["home", "buy", "sell", "offline", "mine"].includes(screen); };
+  MP.isRoot = function (screen) { return ["home", "buy", "withdraw", "offline", "mine"].includes(screen); };
 })();

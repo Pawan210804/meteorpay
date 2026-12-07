@@ -216,9 +216,9 @@ function botReply(text) {
   if (t.includes("withdraw"))
     return "Withdrawals are reviewed for security and typically arrive within 30 minutes. Check that your payout account name matches your profile. You can track the status in Records.";
   if (t.includes("team") || t.includes("rebate"))
-    return "MeteorPay pays 5% on level 1, 3% on level 2 and 2% on level 3 of your team's trading volume. Rebates are credited automatically after each completed trade.";
+    return "X Pay pays 5% on level 1, 3% on level 2 and 2% on level 3 of your team's trading volume. Rebates are credited automatically after each completed trade.";
   if (t.includes("sell"))
-    return "To sell RP, open the Sell tab, enter the amount and confirm. The RP equivalent after the 2% fee is settled to your linked UPI or bank account.";
+    return "Selling RP has been retired. To cash out, open the Withdraw tab, add your bank or UPI payout account, and withdraw a minimum of ₹500.";
   if (t.includes("bonus") || t.includes("reward") || t.includes("newcomer"))
     return "You can claim your newcomer bonus once per day from Mine → Newcomer. Invitation milestone rewards are on the Invitation Rewards page.";
   if (t.includes("password") || t.includes("login"))

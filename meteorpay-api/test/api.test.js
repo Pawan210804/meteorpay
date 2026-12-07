@@ -281,6 +281,25 @@ test("withdrawal requires a payout account and locks RP", async () => {
   assert.equal(Math.round(rpBefore - check.body.state.balances.rp), 1000);
 });
 
+test("withdrawals below the 500 rupee minimum are rejected", async () => {
+  const state = (await api("GET", "/api/state", { token: tokens.user })).body.state;
+  const res = await api("POST", "/api/orders/withdraw", {
+    token: tokens.user,
+    body: { amount: 499, method: "upi", cardId: state.cards[0].id },
+  });
+  assert.equal(res.status, 400);
+  assert.match(res.body.error.message, /Minimum withdrawal/i);
+});
+
+test("a payout account is required for bank and UPI withdrawals", async () => {
+  const res = await api("POST", "/api/orders/withdraw", {
+    token: tokens.user,
+    body: { amount: 1000, method: "bank", cardId: null },
+  });
+  assert.equal(res.status, 400);
+  assert.match(res.body.error.message, /payout account/i);
+});
+
 /* ---------------- rewards ---------------- */
 
 test("newcomer reward can be claimed once per day", async () => {

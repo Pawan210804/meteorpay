@@ -87,6 +87,8 @@
     const cards = S.cards;
     const selectedId = MP.ui.cardId || (cards[0] && cards[0].id);
     const selected = cards.find((c) => c.id === selectedId) || cards[0];
+    const kind = method === "upi" ? "upi" : "bank";
+    const hasPayout = method === "usdt" || cards.some((c) => c.kind === kind);
     const history = S.transactions.filter((t) => t.type === "withdraw").slice(0, 3);
     const methodLabel = { bank: "Bank transfer", upi: "UPI transfer", usdt: "USDT withdrawal" }[method];
     return `<div class="screen-inner">
@@ -117,7 +119,7 @@
               <input id="usdtAddress" type="text" placeholder="Paste your TRC20 address" style="color:#fff" />
             </div>
           </div>
-          <div class="tiny" style="opacity:.6;margin-top:8px">Minimum withdrawal 10 USDT · Fee 1 USDT</div>
+          <div class="tiny" style="opacity:.6;margin-top:8px">Minimum ₹500 equivalent · Fee 1.5%</div>
         </div>` : `
         <div class="section">
           <div class="section-head"><div class="section-title">Payout account</div><button class="link" data-nav="bankcards">Manage</button></div>
@@ -134,9 +136,11 @@
           </div>` : ""}
         </div>`}
 
+        ${!hasPayout ? `<div class="warn mt12">${MP.icon("alert", 15)}<span><b>Payout account required.</b> Add a ${method === "upi" ? "UPI" : "bank"} account to withdraw.</span></div>` : ""}
+
         <div class="amount-box mt12">
           <div class="amount-label">Withdraw amount (₹)</div>
-          <div class="amount-line"><span class="currency">₹</span><input id="withdrawAmount" type="number" inputmode="decimal" placeholder="0" /></div>
+          <div class="amount-line"><span class="currency">₹</span><input id="withdrawAmount" type="number" inputmode="decimal" min="500" placeholder="0" /></div>
           <div class="amount-eq" id="withdrawEq">Minimum ₹500 · Fee 1.5%</div>
           <div class="quick-amounts" data-target="withdrawAmount">
             <button class="quick" data-amount="500">₹500</button>
@@ -154,7 +158,7 @@
           <div class="kv total"><span class="k">You receive</span><span class="v" id="withdrawReceive">₹0.00</span></div>
         </div>
 
-        <button class="btn btn-primary btn-block mt16" data-action="withdraw-submit">Confirm withdrawal</button>
+        <button class="btn btn-primary btn-block mt16" data-action="withdraw-submit" ${hasPayout ? "" : "disabled"}>Confirm withdrawal</button>
         <div class="form-error center" id="withdrawError"></div>
 
         <div class="section"><div class="info-note">${MP.icon("shield", 15)}<span>Withdrawals are reviewed for your security. Make sure the payout account belongs to you.</span></div></div>
@@ -449,7 +453,7 @@
   /* ---------- records ---------- */
   MP.screens.records = function () {
     const tab = MP.ui.recTab || "all";
-    const tabs = [["all", "All"], ["buy", "Buy"], ["sell", "Sell"], ["recharge", "Recharge"], ["withdraw", "Withdraw"], ["reward", "Rewards"]];
+    const tabs = [["all", "All"], ["buy", "Buy"], ["recharge", "Recharge"], ["withdraw", "Withdraw"], ["reward", "Rewards"]];
     const list = (tab === "all" ? S.transactions : S.transactions.filter((t) => t.type === tab)).slice().sort((a, b) => b.createdAt - a.createdAt);
     const toInr = (t) => (t.currency === "USDT" ? t.amount * MP.RATE_USDT : t.amount);
     const totalIn = list.filter((t) => t.delta > 0 && t.status === "success").reduce((a, t) => a + toInr(t), 0);
@@ -491,7 +495,7 @@
     const items = [
       { img: "usdt/t2.png", title: "How to deposit USDT", sub: "Step-by-step crypto deposit guide" },
       { img: "buyRP/uTu.png", title: "How to buy RP", sub: "UPI payment & UTR verification" },
-      { img: "usdt/t3.png", title: "How to sell RP", sub: "Convert RP and get paid" },
+      { img: "usdt/t3.png", title: "How to withdraw", sub: "Cash out RP to your bank" },
       { img: "usdt/t4.png", title: "How to withdraw", sub: "Bank & UPI withdrawal walkthrough" },
     ];
     return `<div class="screen-inner">

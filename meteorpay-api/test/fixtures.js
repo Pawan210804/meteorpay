@@ -240,7 +240,7 @@ function seedTestData() {
     run(
       "INSERT INTO support_messages (ticket_id, sender, body, created_at) VALUES (?,?,?,?)",
       t.lastId, "bot",
-      "Hi Test 👋 Welcome to MeteorPay Support. How can we help you today?",
+      "Hi Test 👋 Welcome to X Pay Support. How can we help you today?",
       now - 3 * HOUR
     );
   });
