@@ -4,8 +4,8 @@ const { get, run } = require("../db");
 const { errors } = require("../lib/errors");
 const orders = require("../services/orders");
 const snapshot = require("../services/snapshot");
-const settings = require("../services/settings");
 const { requireAuth } = require("../middleware/auth");
+const settings = require("../services/settings");
 
 const router = express.Router();
 router.use(requireAuth);
@@ -155,8 +155,8 @@ router.get("/:id", (req, res, next) => {
 });
 
 /**
- * "Check status" button. Completes the order once the configured auto-settle
- * window has elapsed — the same job the background worker runs.
+ * "Check status" button. Payment orders are never approved here: every
+ * deposit must be reviewed and approved by an authorised admin/finance user.
  */
 router.post("/:id/check", (req, res, next) => {
   try {
@@ -166,7 +166,7 @@ router.post("/:id/check", (req, res, next) => {
     const s = settings.load();
     const pending = ["awaiting_payment", "under_review", "pending", "processing"].includes(row.status);
     const age = Date.now() - Number(row.created_at);
-    if (pending && Number(s.auto_settle_seconds) > 0 && age >= Number(s.auto_settle_seconds) * 1000) {
+    if (row.type !== "buy" && pending && Number(s.auto_settle_seconds) > 0 && age >= Number(s.auto_settle_seconds) * 1000) {
       orders.approve(row.id, "auto-settle");
     }
     const fresh = orders.getByPublicId(req.params.id);

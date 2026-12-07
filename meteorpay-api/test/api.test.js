@@ -206,9 +206,15 @@ test("buy order credits RP with the bonus after settlement", async () => {
 
   await new Promise((r) => setTimeout(r, 1500));
   const check = await api("POST", `/api/orders/${order.id}/check`, { token: tokens.user });
-  assert.equal(check.body.order.status, "success");
+  assert.equal(check.body.order.status, "pending");
+  assert.equal(Math.round(check.body.state.balances.rp - before), 0);
 
-  const after = check.body.state.balances.rp;
+  const adminLogin = await api("POST", "/api/admin/login", {
+    body: { phone: "9000000001", password: "Test-Admin-2026!" },
+  });
+  const approved = await api("POST", `/api/admin/orders/${order.id}/approve`, { token: adminLogin.body.token });
+  assert.ok(["success", "completed"].includes(approved.body.order.status));
+  const after = (await api("GET", "/api/state", { token: tokens.user })).body.state.balances.rp;
   assert.equal(Math.round(after - before), 2060);
   ctx.rpAfterBuy = after;
 });
@@ -347,7 +353,10 @@ test("team rebate is paid to the upline on a completed trade", async () => {
   });
   assert.equal(res.status, 201);
   await new Promise((r) => setTimeout(r, 1500));
-  await api("POST", `/api/orders/${res.body.order.id}/check`, { token: tokens.trader });
+  const adminLogin = await api("POST", "/api/admin/login", {
+    body: { phone: "9000000001", password: "Test-Admin-2026!" },
+  });
+  await api("POST", `/api/admin/orders/${res.body.order.id}/approve`, { token: adminLogin.body.token });
 
   const parentAfter = (await api("GET", "/api/state", { token: tokens.user })).body.state;
   assert.ok(parentAfter.team.rebate > parentBefore.team.rebate, "upline should earn a rebate");

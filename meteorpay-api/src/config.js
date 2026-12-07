@@ -53,7 +53,7 @@ const config = {
   rateUsdtPaise: int("RATE_USDT_PAISE", 9000), // ₹90.00 per USDT
 
   // Behaviour
-  autoSettleSeconds: int("AUTO_SETTLE_SECONDS", 10), // 0 = fully manual review
+  autoSettleSeconds: int("AUTO_SETTLE_SECONDS", 10), // non-buy flows only; buy payments are always manual
   logRequests: process.env.LOG_REQUESTS !== "0",
   // Initialise schema/settings/ledger accounts on an empty database. This never
   // creates customer or staff accounts. SEED_ON_BOOT is accepted as a legacy

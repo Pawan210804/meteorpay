@@ -32,6 +32,7 @@
     payTimer: null,
     bannerTimer: null,
     splashTimer: null,
+    selectedUpiApp: "phonepe",
   };
 
   const LIGHT_STATUS = ["splash", "home", "mine", "ranking", "award"];
@@ -526,7 +527,11 @@
     const amount = MP.ui.pendingAmount;
     const method = MP.ui.payMethod;
 
-    MP.api("/orders/buy", { method: "POST", body: { amount, method, utr: utr.trim() } })
+    MP.api("/orders/buy", {
+      method: "POST",
+      idempotencyKey: `buy-${MP.ui.pendingAmount}-${utr.trim().toUpperCase()}`,
+      body: { amount, method, utr: utr.trim() },
+    })
       .then((r) => {
         MP.hydrate(r.state);
         closeSheet();
@@ -540,7 +545,7 @@
   function showBuySuccess(tx, amount, bonus) {
     openModal(successModal(
       "Payment submitted",
-      `Your payment of <b>₹${MP.fmt(amount, 0)}</b> is being verified. RP will be credited to your balance shortly.`,
+      `Your payment of <b>₹${MP.fmt(amount, 0)}</b> has been submitted for manual verification. RP is credited only after an authorised X Pay admin approves the payment.`,
       `<div class="card-flat mt16" style="text-align:left">
         <div class="kv"><span class="k">Order ID</span><span class="v">${tx.id}</span></div>
         <div class="kv"><span class="k">Amount paid</span><span class="v">₹${MP.fmt(amount, 0)}</span></div>

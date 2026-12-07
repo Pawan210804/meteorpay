@@ -7,8 +7,8 @@ const { migrate, all, get } = require("./db");
 const { notFound, errorHandler } = require("./middleware/error");
 const { securityHeaders } = require("./middleware/security");
 const { rateLimit } = require("./middleware/rateLimit");
-const orders = require("./services/orders");
 const settings = require("./services/settings");
+const orders = require("./services/orders");
 const { bootstrap } = require("./bootstrap");
 
 const app = express();
@@ -101,7 +101,11 @@ if (fs.existsSync(config.frontendDir)) {
 app.use("/api", notFound);
 app.use(errorHandler);
 
-/* ---------------- background: auto settle ---------------- */
+/* ---------------- background settlement ----------------
+ * Buy/deposit orders are intentionally excluded: only an authorised admin or
+ * finance user may approve a submitted payment. Existing non-payment flows
+ * retain their configured settlement behaviour.
+ */
 let settleTimer = null;
 function startWorker() {
   if (settleTimer) return;
@@ -110,24 +114,11 @@ function startWorker() {
       const seconds = Number(settings.one("auto_settle_seconds") || 0);
       if (seconds <= 0) return;
       const cutoff = Date.now() - seconds * 1000;
-      const rows = all(
-        `SELECT id FROM orders
-          WHERE status IN ('awaiting_payment','under_review','pending','processing')
-            AND hold = 0
-            AND created_at <= ?
-          ORDER BY created_at LIMIT 20`,
-        cutoff
-      );
+      const rows = all(`SELECT id FROM orders WHERE status IN ('awaiting_payment','under_review','pending','processing') AND type != 'buy' AND hold = 0 AND created_at <= ? ORDER BY created_at LIMIT 20`, cutoff);
       for (const row of rows) {
-        try {
-          orders.approve(row.id, "auto-settle");
-        } catch (err) {
-          console.warn("[worker] could not settle order", row.id, err.message);
-        }
+        try { orders.approve(row.id, "auto-settle"); } catch (err) { console.warn("[worker] could not settle order", row.id, err.message); }
       }
-    } catch (err) {
-      console.warn("[worker]", err.message);
-    }
+    } catch (err) { console.warn("[worker]", err.message); }
   }, 2000);
   settleTimer.unref?.();
 }
