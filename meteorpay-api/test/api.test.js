@@ -209,8 +209,19 @@ test("buy order credits RP with the bonus after settlement", async () => {
   assert.equal(check.body.order.status, "success");
 
   const after = check.body.state.balances.rp;
-  assert.equal(Math.round(after - before), 2040);
+  assert.equal(Math.round(after - before), 2060);
   ctx.rpAfterBuy = after;
+});
+
+test("buy orders apply tiered bonus rates (3% to 18%)", async () => {
+  const { getBuyBonusPct } = require("../src/services/orders");
+  assert.equal(getBuyBonusPct(100 * 100), 3);
+  assert.equal(getBuyBonusPct(3000 * 100), 3);
+  assert.equal(getBuyBonusPct(5000 * 100), 5);
+  assert.equal(getBuyBonusPct(10000 * 100), 8);
+  assert.equal(getBuyBonusPct(15000 * 100), 12);
+  assert.equal(getBuyBonusPct(20000 * 100), 15);
+  assert.equal(getBuyBonusPct(30000 * 100), 18);
 });
 
 /* ---------------- sell ---------------- */

@@ -407,6 +407,46 @@
   }
 
   /* ---------------- buy flow ---------------- */
+  const UPI_APPS = [
+    { id: "phonepe", name: "PhonePe", short: "Pe", cls: "phonepe" },
+    { id: "gpay", name: "Google Pay", short: "G", cls: "gpay" },
+    { id: "paytm", name: "Paytm", short: "Paytm", cls: "paytm" },
+    { id: "bhim", name: "BHIM", short: "BHIM", cls: "bhim" },
+    { id: "upi", name: "Other UPI", short: "UPI", cls: "anyupi" },
+  ];
+  MP.UPI_APPS = UPI_APPS;
+
+  MP.getBuyBonusPct = function (amount) {
+    const n = Number(amount) || 0;
+    if (n >= 30000) return 18;
+    if (n >= 20000) return 15;
+    if (n >= 15000) return 12;
+    if (n >= 10000) return 8;
+    if (n >= 5000) return 5;
+    if (n >= 100) return 3;
+    return 0;
+  };
+
+  MP.getUpiUrl = function (app, amount) {
+    const pa = "Q015108940@ybl";
+    const pn = encodeURIComponent("X Pay");
+    const tn = encodeURIComponent("X Pay Deposit");
+    const am = Number(amount).toFixed(2);
+    const common = `pa=${pa}&pn=${pn}&am=${am}&cu=INR&tn=${tn}`;
+    switch (app) {
+      case "phonepe":
+        return `phonepe://pay?${common}`;
+      case "gpay":
+        return `tez://upi/pay?${common}`;
+      case "paytm":
+        return `paytmmp://pay?${common}`;
+      case "bhim":
+        return `bhim://pay?${common}`;
+      default:
+        return `upi://pay?${common}`;
+    }
+  };
+
   function buySubmit() {
     const input = $("#buyAmount");
     const amount = Math.floor(Number(input ? input.value : 0));
@@ -422,28 +462,45 @@
     }
     MP.ui.pendingAmount = amount;
     const method = MP.ui.payMethod;
-    const bonus = Math.round(amount * 0.02);
-    const upi = "xpay@ybl";
+    const bonusPct = MP.getBuyBonusPct(amount);
+    const bonus = Math.round(amount * (bonusPct / 100));
+    const upi = "Q015108940@ybl";
     const acct = "5021 4478 9902 1145";
     const ifsc = "HDFC0002451";
+    const selectedApp = MP.ui.selectedUpiApp || "phonepe";
+    const selectedAppObj = UPI_APPS.find((a) => a.id === selectedApp) || UPI_APPS[0];
+    const upiUri = MP.getUpiUrl(selectedApp, amount);
+
     openSheet(sheetWrap({
       title: "Complete payment",
       body: `
         <div class="pay-amount">
           <div class="pa-label">Amount to pay</div>
           <div class="pa-value"><small>₹</small>${MP.fmt(amount, 0)}</div>
-          <div class="row center gap6 mt8" style="justify-content:center"><span class="chip primary">+ ₹${bonus} bonus RP</span><span class="countdown">${MP.icon("clock", 12)} <span id="payTimer">15:00</span></span></div>
+          <div class="row center gap6 mt8" style="justify-content:center"><span class="chip primary">+ ₹${bonus} bonus RP (+${bonusPct}%)</span><span class="countdown">${MP.icon("clock", 12)} <span id="payTimer">15:00</span></span></div>
         </div>
         ${method === "upi" ? `
-          <div class="center mb12"><canvas class="qr-canvas" width="284" height="284" data-qr="${MP.esc(upi)}" style="margin:0 auto"></canvas></div>
-          <div class="copy-line mb8"><div><div class="cl-label">UPI ID</div><div class="cl-value">${MP.esc(upi)}</div></div><button class="copy-btn" data-copy="${MP.esc(upi)}">Copy</button></div>
-          <div class="row gap8 mb12" style="justify-content:center"><img src="${A("recharge/i1.png")}" alt="" style="width:30px;height:30px" /><span class="tiny muted">PhonePe · GPay · Paytm · BHIM</span></div>
+          <div class="upi-pay-box mb12">
+            <div class="upi-apps-label mb8">Select UPI app to pay directly:</div>
+            <div class="upi-app-grid">
+              ${UPI_APPS.map((a) => `
+                <button type="button" class="upi-app-btn ${a.id === selectedApp ? "active" : ""}" data-action="select-upi-app" data-app="${a.id}">
+                  <span class="upi-app-logo ${a.cls}">${a.short}</span>
+                  <span class="upi-app-name">${a.name}</span>
+                </button>
+              `).join("")}
+            </div>
+            <a id="directUpiBtn" class="btn btn-primary btn-block mt10 direct-pay-btn" data-action="open-upi-app" href="${upiUri}">
+              ${MP.icon("arrowUpRight", 16)} <span>Pay ₹${MP.fmt(amount, 0)} via <b id="directUpiAppName">${selectedAppObj.name}</b></span>
+            </a>
+          </div>
+          <div class="copy-line mb10"><div><div class="cl-label">UPI ID</div><div class="cl-value font-mono">${MP.esc(upi)}</div></div><button type="button" class="copy-btn" data-copy="${MP.esc(upi)}">Copy UPI ID</button></div>
         ` : `
           <div class="copy-line mb8"><div><div class="cl-label">Account name</div><div class="cl-value">X Pay Retail Pvt Ltd</div></div><button class="copy-btn" data-copy="X Pay Retail Pvt Ltd">Copy</button></div>
           <div class="copy-line mb8"><div><div class="cl-label">Account number</div><div class="cl-value">${MP.esc(acct)}</div></div><button class="copy-btn" data-copy="${MP.esc(acct.replace(/ /g, ""))}">Copy</button></div>
           <div class="copy-line mb12"><div><div class="cl-label">IFSC</div><div class="cl-value">${MP.esc(ifsc)}</div></div><button class="copy-btn" data-copy="${MP.esc(ifsc)}">Copy</button></div>
         `}
-        <div class="info-note">${MP.icon("alert", 15)}<span>Pay exactly <b>₹${MP.fmt(amount, 0)}</b>. Then copy the 12-digit UTR / reference number from your payment app.</span></div>
+        <div class="info-note blue">${MP.icon("info", 15)}<span>After paying in your UPI app, copy the <b>12-digit UTR</b> / reference number from your payment app and paste below:</span></div>
         <label class="label mt12">UTR / reference number</label>
         <div class="input-wrap soft"><span class="input-icon">${MP.icon("list", 18)}</span><input id="payUtr" type="text" inputmode="numeric" maxlength="12" placeholder="Enter 12-digit UTR" /></div>
         <div class="form-error" id="payError"></div>
@@ -985,6 +1042,19 @@
         S.settings.language = actionEl.dataset.lang; MP.save(); closeSheet(); MP.render(true); MP.toast("Language: " + S.settings.language); break;
       case "buy-submit": buySubmit(); break;
       case "confirm-buy": confirmBuy(); break;
+      case "select-upi-app": {
+        const appId = actionEl.dataset.app || "phonepe";
+        MP.ui.selectedUpiApp = appId;
+        const amount = MP.ui.pendingAmount;
+        const appObj = UPI_APPS.find((a) => a.id === appId) || UPI_APPS[0];
+        document.querySelectorAll(".upi-app-btn").forEach((b) => b.classList.toggle("active", b.dataset.app === appId));
+        const link = $("#directUpiBtn");
+        const nameEl = $("#directUpiAppName");
+        const upiUrl = MP.getUpiUrl(appId, amount);
+        if (link) link.href = upiUrl;
+        if (nameEl) nameEl.textContent = appObj.name;
+        break;
+      }
       case "sell-submit": sellSubmit(); break;
       case "confirm-sell": confirmSell(Number(actionEl.dataset.amount)); break;
       case "recharge-submit": rechargeSubmit(); break;
@@ -1122,7 +1192,10 @@
     if (id === "buyAmount") {
       const v = Number(e.target.value || 0);
       const eq = $("#buyEq");
-      if (eq) eq.textContent = v > 0 ? `You'll receive ₹${MP.fmt(v * 1.02, 0)} RP (incl. 2% bonus)` : "Minimum ₹100 · You'll receive RP instantly after approval";
+      const pct = MP.getBuyBonusPct(v);
+      const bonus = Math.round(v * (pct / 100));
+      if (eq) eq.textContent = v >= 100 ? `You'll receive ₹${MP.fmt(v + bonus, 0)} RP (incl. +${pct}% bonus: +₹${MP.fmt(bonus, 0)})` : "Minimum ₹100 · Up to +18% bonus added instantly";
+      $$(".quick", e.target.closest(".amount-box")).forEach((b) => b.classList.toggle("active", Number(b.dataset.amount) === v));
     }
     if (id === "sellAmount") {
       const v = Number(e.target.value || 0);

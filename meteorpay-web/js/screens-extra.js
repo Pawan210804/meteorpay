@@ -496,7 +496,7 @@
       { img: "usdt/t2.png", title: "How to deposit USDT", sub: "Step-by-step crypto deposit guide" },
       { img: "buyRP/uTu.png", title: "How to buy RP", sub: "UPI payment & UTR verification" },
       { img: "usdt/t3.png", title: "How to withdraw", sub: "Cash out RP to your bank" },
-      { img: "usdt/t4.png", title: "How to withdraw", sub: "Bank & UPI withdrawal walkthrough" },
+      { img: "usdt/t4.png", title: "Withdraw to UPI", sub: "UPI withdrawal walkthrough" },
     ];
     return `<div class="screen-inner">
       ${MP.appbar("Video Tutorials", { sub: "Learn in under 3 minutes" })}

@@ -309,20 +309,37 @@
         <div class="buy-rate">
           <div class="rate-main">
             <span class="rate-ic">${MP.icon("coins", 18)}</span>
-            <div><div class="rate-label">Today's rate</div><div class="rate-value">₹1.00 = 1 RP <small>+2% bonus</small></div></div>
+            <div><div class="rate-label">Today's rate</div><div class="rate-value">₹1.00 = 1 RP <small class="text-green">+3% to +18% bonus</small></div></div>
           </div>
           <span class="chip primary">Live</span>
+        </div>
+
+        <div class="bonus-tiers-card mt12">
+          <div class="between mb6">
+            <span class="btc-title">${MP.icon("gift", 13)} Deposit Bonus Tiers</span>
+            <span class="chip success" style="font-size:9px;padding:2px 7px">Extra RP</span>
+          </div>
+          <div class="tier-pills">
+            <div class="tpill"><span class="t-amt">₹100–3k</span><span class="t-rate">+3%</span></div>
+            <div class="tpill"><span class="t-amt">₹5,000</span><span class="t-rate">+5%</span></div>
+            <div class="tpill"><span class="t-amt">₹10,000</span><span class="t-rate">+8%</span></div>
+            <div class="tpill"><span class="t-amt">₹15,000</span><span class="t-rate">+12%</span></div>
+            <div class="tpill"><span class="t-amt">₹20,000</span><span class="t-rate">+15%</span></div>
+            <div class="tpill"><span class="t-amt">₹30,000+</span><span class="t-rate">+18%</span></div>
+          </div>
         </div>
 
         <div class="amount-box mt12">
           <div class="amount-label">Amount to pay</div>
           <div class="amount-line"><span class="currency">₹</span><input id="buyAmount" type="number" inputmode="decimal" placeholder="0" min="100" max="100000" /></div>
-          <div class="amount-eq" id="buyEq">Minimum ₹100 · You'll receive RP instantly after approval</div>
+          <div class="amount-eq" id="buyEq">Minimum ₹100 · Up to +18% bonus added instantly</div>
           <div class="quick-amounts" data-target="buyAmount">
-            <button class="quick" data-amount="500">₹500</button>
-            <button class="quick" data-amount="1000">₹1,000</button>
-            <button class="quick" data-amount="2000">₹2,000</button>
-            <button class="quick" data-amount="5000">₹5,000</button>
+            <button class="quick" data-amount="1000">₹1,000 <small>+3%</small></button>
+            <button class="quick" data-amount="5000">₹5,000 <small>+5%</small></button>
+            <button class="quick" data-amount="10000">₹10,000 <small>+8%</small></button>
+            <button class="quick" data-amount="15000">₹15,000 <small>+12%</small></button>
+            <button class="quick" data-amount="20000">₹20,000 <small>+15%</small></button>
+            <button class="quick" data-amount="30000">₹30,000 <small>+18%</small></button>
           </div>
         </div>
 
@@ -331,7 +348,7 @@
           <div id="payMethods">
             <div class="pay-method ${MP.ui.payMethod !== "bank" ? "active" : ""}" data-pay="upi" role="button" tabindex="0">
               <img src="${A("recharge/i1.png")}" alt="" />
-              <div><div class="pm-name">UPI / PhonePe / GPay</div><div class="pm-sub">Instant verification · No fees</div></div>
+              <div><div class="pm-name">UPI / PhonePe / GPay / Paytm</div><div class="pm-sub">Direct app payment · Instant verification</div></div>
               <span class="pay-radio"></span>
             </div>
             <div class="pay-method ${MP.ui.payMethod === "bank" ? "active" : ""}" data-pay="bank" role="button" tabindex="0">

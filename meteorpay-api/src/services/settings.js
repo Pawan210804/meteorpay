@@ -5,7 +5,7 @@ const config = require("../config");
 /** Platform defaults. Values are integers in minor units unless the name says pct. */
 const DEFAULTS = {
   rate_usdt: config.rateUsdtPaise, // paise per USDT
-  buy_bonus_pct: 2,
+  buy_bonus_pct: 3,
   sell_fee_pct: 2,
   withdraw_fee_pct: 1.5,
 

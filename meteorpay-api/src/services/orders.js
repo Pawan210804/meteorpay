@@ -131,6 +131,17 @@ function createOrder(fields) {
 
 /* ---------------- create flows ---------------- */
 
+function getBuyBonusPct(amountPaise) {
+  const rs = amountPaise / 100;
+  if (rs >= 30000) return 18;
+  if (rs >= 20000) return 15;
+  if (rs >= 15000) return 12;
+  if (rs >= 10000) return 8;
+  if (rs >= 5000) return 5;
+  if (rs >= 100) return 3;
+  return 0;
+}
+
 function createBuy(user, { amountRupees, method, utr, note, store }) {
   assertActiveUser(user);
   const s = settings.load();
@@ -148,7 +159,8 @@ function createBuy(user, { amountRupees, method, utr, note, store }) {
     guardVelocity(user.id);
     guardUtr(utrValue, user.id);
 
-    const bonus = money.pct(amount, s.buy_bonus_pct);
+    const bonusPct = getBuyBonusPct(amount);
+    const bonus = money.pct(amount, bonusPct);
     const credit = amount + bonus;
     const order = createOrder({
       userId: user.id,
@@ -161,7 +173,7 @@ function createBuy(user, { amountRupees, method, utr, note, store }) {
       method: store ? "Partner store" : method === "upi" ? "UPI" : "Bank",
       utr: utrValue,
       note: note || null,
-      meta: { method: store ? "Partner store" : method === "upi" ? "UPI" : "Bank", ref: utrValue, bonus: bonus / 100, store: !!store },
+      meta: { method: store ? "Partner store" : method === "upi" ? "UPI" : "Bank", ref: utrValue, bonus: bonus / 100, bonusPct, store: !!store },
     });
 
     notifications.push(
@@ -545,6 +557,7 @@ function counts() {
 }
 
 module.exports = {
+  getBuyBonusPct,
   serialize,
   getByPublicId,
   createBuy,
