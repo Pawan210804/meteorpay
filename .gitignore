@@ -21,6 +21,7 @@ meteorpay-api/backups/
 coverage/
 test-results/
 playwright-report/
+dist/
 
 # Editor and OS files
 .DS_Store
@@ -28,3 +29,6 @@ Thumbs.db
 desktop.ini
 .vscode/
 .idea/
+
+# Local Netlify folder
+.netlify
