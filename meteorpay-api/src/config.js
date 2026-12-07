@@ -50,7 +50,7 @@ const config = {
   loginLockMs: int("LOGIN_LOCK_MINUTES", 15) * 60_000,
 
   // Money
-  rateUsdtPaise: int("RATE_USDT_PAISE", 9000), // ₹90.00 per USDT
+  rateUsdtPaise: int("RATE_USDT_PAISE", 12000), // ₹120.00 per USDT
 
   // Behaviour
   autoSettleSeconds: int("AUTO_SETTLE_SECONDS", 10), // non-buy flows only; buy payments are always manual

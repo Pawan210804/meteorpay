@@ -1,6 +1,6 @@
 /* X Pay — session state, formatting helpers and shared utilities */
 (function () {
-  const RATE_USDT = 90; // fallback; the API snapshot supplies the live rate
+  const RATE_USDT = 120; // fallback; the API snapshot supplies the live rate
   const h = 3600e3, d = 86400e3;
   const SEEN_KEY = "mp_seen_onboarding";
 

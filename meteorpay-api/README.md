@@ -127,7 +127,7 @@ Platform accounts:
 
 | Parameter | Default |
 | --- | --- |
-| USDT rate | ₹90.00 per USDT (`9000` paise) |
+| USDT rate | ₹120.00 per USDT (`12000` paise) |
 | Buy bonus | 2% |
 | Sell fee | 2% |
 | Withdrawal fee | 1.5% |

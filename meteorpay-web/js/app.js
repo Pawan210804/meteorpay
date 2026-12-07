@@ -1205,7 +1205,7 @@
       const v = Number(e.target.value || 0);
       const net = v * 0.98;
       const eq = $("#sellEq");
-      if (eq) eq.textContent = v > 0 ? `≈ ${MP.fmt(net / MP.RATE_USDT)} USDT · ₹${MP.fmt(net)} after 2% fee` : "You will receive USDT at ₹90 / USDT";
+      if (eq) eq.textContent = v > 0 ? `≈ ${MP.fmt(net / MP.RATE_USDT)} USDT · ₹${MP.fmt(net)} after 2% fee` : "You will receive USDT at ₹120 / USDT";
       const r = $("#sellReceive");
       if (r) r.textContent = v > 0 ? `₹${MP.fmt(net)}` : "₹0.00";
       $$(".quick", e.target.closest(".amount-box")).forEach((b) => b.classList.toggle("active", Number(b.dataset.amount) === v));
