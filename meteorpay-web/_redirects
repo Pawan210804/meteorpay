@@ -3,4 +3,4 @@
 # Only the API is proxied; the app and back office are static in this deploy.
 # The trailing "!" forces the proxy to win over any static file.
 
-/api/*  https://seconds-reviewing-chorus-introduced.trycloudflare.com/api/:splat  200!
+/api/*  https://airlines-era-interface-robots.trycloudflare.com/api/:splat  200!

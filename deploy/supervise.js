@@ -177,10 +177,15 @@ async function checkApiHealth() {
 let tunnelChild = null;
 let tunnelStopping = false;
 let tunnelBackoff = 2000;
+let tunnelHealthFails = 0;
+let recycling = false;
+let tunnelStartedAt = 0;
 const URL_RE = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/gi;
 
 function startTunnel() {
   tunnelStopping = false;
+  tunnelStartedAt = Date.now();
+  tunnelHealthFails = 0;
   log("tunnel", `starting ${CLOUDFLARED} -> http://127.0.0.1:${PORT}`);
   tunnelChild = spawn(
     CLOUDFLARED,
@@ -195,6 +200,11 @@ function startTunnel() {
     log("tunnel", text);
     const found = text.match(URL_RE);
     if (found) onTunnelUrl(found[found.length - 1]);
+    // Cloudflare invalidates quick tunnels after a while. cloudflared keeps
+    // retrying forever, so recycle the process to get a fresh hostname.
+    if (Date.now() - tunnelStartedAt > 30000 && /Tunnel not found|Unauthorized/i.test(text)) {
+      recycleTunnel("Cloudflare rejected the tunnel");
+    }
   };
   tunnelChild.stdout.on("data", scan);
   tunnelChild.stderr.on("data", scan);
@@ -202,7 +212,7 @@ function startTunnel() {
   tunnelChild.on("exit", (code, signal) => {
     state.tunnel.pid = null;
     writeState();
-    if (tunnelStopping) return;
+    if (tunnelStopping || recycling) return;
     state.tunnel.restarts += 1;
     log("tunnel", `exited (code=${code} signal=${signal}); restarting in ${tunnelBackoff}ms`);
     setTimeout(startTunnel, tunnelBackoff);
@@ -211,13 +221,66 @@ function startTunnel() {
 }
 
 function stopTunnel() {
-  if (!tunnelChild || tunnelChild.exitCode !== null) return;
   tunnelStopping = true;
+  if (!tunnelChild || tunnelChild.exitCode !== null) return;
   try {
     tunnelChild.kill();
   } catch (e) {
     /* already gone */
   }
+}
+
+function recycleTunnel(reason) {
+  if (recycling || shuttingDown) return;
+  recycling = true;
+  log("tunnel", `recycling (${reason})`);
+  state.tunnel.url = null;
+  writeState();
+  stopTunnel();
+  setTimeout(() => {
+    recycling = false;
+    startTunnel();
+  }, 2000);
+}
+
+async function probeTunnel(url) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
+  try {
+    const res = await fetch(`${url}/api/health`, { cache: "no-store", signal: controller.signal });
+    const json = await res.json().catch(() => null);
+    return Boolean(res.ok && json && json.service === "meteorpay-api");
+  } catch (e) {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// A quick tunnel can be announced and then rejected, and Cloudflare's edge can
+// take a minute to route the new hostname. Do not point Netlify at a hostname
+// until it actually answers.
+async function waitForTunnel(url) {
+  for (let attempt = 0; attempt < 36; attempt++) {
+    if (state.tunnel.url !== url) return false;
+    if (await probeTunnel(url)) return true;
+    await sleep(5000);
+  }
+  return false;
+}
+
+async function checkTunnelHealth() {
+  const url = state.tunnel.url;
+  if (!url || !tunnelChild || tunnelChild.exitCode !== null) return;
+  // Give a fresh tunnel a couple of minutes before judging it.
+  if (Date.now() - tunnelStartedAt < 120000) return;
+  if (await probeTunnel(url)) {
+    tunnelHealthFails = 0;
+    return;
+  }
+  tunnelHealthFails += 1;
+  log("tunnel", `public health probe failed (${tunnelHealthFails}/2)`);
+  if (tunnelHealthFails >= 2) recycleTunnel("public health probe failed");
 }
 
 function currentProxyOrigin() {
@@ -244,6 +307,7 @@ function onTunnelUrl(url) {
   if (state.tunnel.url === url) return;
   state.tunnel.url = url;
   tunnelBackoff = 2000;
+  tunnelHealthFails = 0;
   writeState();
   log("tunnel", `public url ${url}`);
   if (!DEPLOY_ENABLED) return;
@@ -251,7 +315,13 @@ function onTunnelUrl(url) {
     log("deploy", "proxy already points at this tunnel; nothing to do");
     return;
   }
-  scheduleDeploy(url);
+  waitForTunnel(url).then((healthy) => {
+    if (!healthy) {
+      log("deploy", `tunnel ${url} never answered; not redeploying`);
+      return;
+    }
+    if (state.tunnel.url === url) scheduleDeploy(url);
+  });
 }
 
 function scheduleDeploy(url) {
@@ -371,6 +441,11 @@ setTimeout(() => {
 setInterval(() => {
   checkApiHealth().catch((e) => log("api", `health error: ${e.message}`));
 }, HEALTH_MS);
+
+// Quick tunnels can be reaped by Cloudflare while the process stays connected.
+setInterval(() => {
+  checkTunnelHealth().catch((e) => log("tunnel", `probe error: ${e.message}`));
+}, 45000);
 
 setInterval(writeState, 5000);
 
