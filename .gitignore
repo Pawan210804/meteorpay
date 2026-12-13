@@ -18,6 +18,7 @@ meteorpay-api/backups/
 
 # Logs and test output
 *.log
+deploy/logs/
 coverage/
 test-results/
 playwright-report/

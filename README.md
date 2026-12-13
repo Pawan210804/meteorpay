@@ -10,6 +10,7 @@ office.
 meteorpay/
 ├─ meteorpay-api/     Express API, SQLite ledger, admin back office, tests
 ├─ meteorpay-web/     Mobile-first single-page app (served by the API at /)
+├─ deploy/            Netlify build helpers and the process supervisor
 └─ README.md
 ```
 
@@ -40,11 +41,26 @@ A new database starts empty: no customers and no staff. Create the owner account
 - `meteorpay-api/DEPLOY.md` - Docker, VPS, HTTPS, backups and the go-live checklist
 - `meteorpay-web/README.md` - screens, structure and how the app talks to the API
 
+## Keeping the demo online
+
+`deploy/supervise.js` keeps the API and its public tunnel alive and re-points the
+Netlify deploy whenever the tunnel hostname changes:
+
+```bash
+node deploy/supervise.js          # foreground; Ctrl+C stops everything
+pm2 start deploy/supervise.js --name xpay   # or keep it running under pm2
+```
+
+It restarts the API after a crash or a failed health check, restarts `cloudflared`,
+rewrites `meteorpay-web/_redirects` to the new tunnel, rebuilds `dist/` and runs
+`netlify deploy --prod`. Logs and the current state land in `deploy/logs/`.
+
 ## Important
 
-- Payments are not wired to a real PSP. Buy/sell/withdraw orders are settled by a human
-  in the back office (or by the optional auto-settle worker). Treat a deployment without
-  real rails as staging, not a place to take real money.
+- Payments are not wired to a real PSP. Buy, recharge and withdraw orders stay
+  **Processing** until a human approves them in the back office. The auto-settle
+  worker only covers the retired sell flow. Treat a deployment without real rails
+  as staging, not a place to take real money.
 - Never commit `meteorpay-api/data/`, `.env` files or database backups. They are ignored
   by `.gitignore`.
 - Before going public: set a random `APP_SECRET`, use HTTPS, keep

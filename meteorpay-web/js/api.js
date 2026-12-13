@@ -30,30 +30,70 @@
     return MP.apiBase + "/api" + path;
   }
 
-  MP.api = async function (path, opts) {
-    opts = opts || {};
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  function timeoutSignal(ms) {
+    if (typeof AbortController === "undefined") return { signal: undefined, done: () => {} };
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ms);
+    return { signal: controller.signal, done: () => clearTimeout(timer) };
+  }
+
+  async function request(path, opts) {
     const headers = { "Content-Type": "application/json" };
     if (MP.token) headers.Authorization = "Bearer " + MP.token;
     if (opts.idempotencyKey) headers["Idempotency-Key"] = opts.idempotencyKey;
 
-    let res;
+    const t = timeoutSignal(25000);
     try {
-      res = await fetch(url(path), {
+      const res = await fetch(url(path), {
         method: opts.method || "GET",
         headers,
+        signal: t.signal,
         body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
       });
+      let json = null;
+      try {
+        json = await res.json();
+      } catch (e) {
+        json = null;
+      }
+      return { res, json };
+    } finally {
+      t.done();
+    }
+  }
+
+  MP.api = async function (path, opts) {
+    opts = opts || {};
+    const method = String(opts.method || "GET").toUpperCase();
+
+    let out = null;
+    try {
+      out = await request(path, opts);
     } catch (e) {
+      // Mobile networks drop packets often. Reads are safe to retry once.
+      if (method === "GET") {
+        try {
+          out = await request(path, opts);
+        } catch (e2) {
+          out = null;
+        }
+      }
+    }
+    if (!out) {
+      MP.offline = true;
       throw new Error("Cannot reach the server at " + (MP.apiBase || location.origin) + ". Check that the API is running.");
     }
 
-    let json = null;
-    try {
-      json = await res.json();
-    } catch (e) {
-      json = null;
+    MP.offline = false;
+    const { res, json } = out;
+    // A dead tunnel usually shows up as a Netlify/proxy 502-504, not a network
+    // error. Treat those as "offline" so the recovery watcher keeps probing.
+    if (res.status === 502 || res.status === 503 || res.status === 504) {
+      MP.offline = true;
+      throw new Error("Cannot reach the server at " + (MP.apiBase || location.origin) + ". Check that the API is running.");
     }
-
     if (res.status === 401) {
       MP.clearToken();
     }
@@ -123,8 +163,8 @@
     MP.reset();
   };
 
-  /* ---------------- probe ---------------- */
-  MP.ready = (async function () {
+  /* ---------------- probe + auto recovery ---------------- */
+  async function probe() {
     // Same origin when the app is served by the API. When it is opened as a
     // file://, a relative /api can never resolve, so try the local API first.
     const bases = MP.apiBase
@@ -134,14 +174,58 @@
         : [""];
 
     for (const base of bases) {
+      const t = timeoutSignal(8000);
       try {
-        const res = await fetch(base + "/api/health", { cache: "no-store" });
+        const res = await fetch(base + "/api/health", { cache: "no-store", signal: t.signal });
         if (!res.ok) continue;
         const json = await res.json();
         if (!json || json.service !== "meteorpay-api") continue;
         MP.apiBase = base;
         MP.health = json;
         MP.remote = true;
+        return true;
+      } catch (e) {
+        /* try the next candidate */
+      } finally {
+        t.done();
+      }
+    }
+    return false;
+  }
+
+  let recoveryTimer = null;
+  function startRecoveryWatch() {
+    if (recoveryTimer) return;
+    recoveryTimer = setInterval(async () => {
+      if (!MP.offline) return;
+      if (!(await probe())) return;
+      MP.offline = false;
+      let restored = false;
+      if (MP.token) {
+        try {
+          await MP.refresh();
+          restored = true;
+        } catch (e) {
+          MP.clearToken();
+        }
+      }
+      try {
+        if (restored && typeof MP.go === "function" && MP.state.loggedIn && (!MP.ui || !MP.ui.stack || !MP.ui.stack.length)) {
+          MP.ui.stack = ["home"];
+          MP.go("home");
+        } else if (typeof MP.render === "function") {
+          MP.render(true);
+        }
+        if (typeof MP.toast === "function") MP.toast("Connection restored");
+      } catch (e) {
+        /* UI not ready yet */
+      }
+    }, 12000);
+  }
+
+  MP.ready = (async function () {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      if (await probe()) {
         MP.offline = false;
         if (MP.token) {
           try {
@@ -150,12 +234,13 @@
             MP.clearToken();
           }
         }
+        startRecoveryWatch();
         return true;
-      } catch (e) {
-        /* try the next candidate */
       }
+      if (attempt < 4) await sleep(1000 + attempt * 1000);
     }
     MP.offline = true;
+    startRecoveryWatch();
     return false;
   })();
 

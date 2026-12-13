@@ -385,59 +385,9 @@
     </div>`;
   };
 
-  /* ---------- legacy offline route ---------- */
+  /* ---------- legacy offline route (retired) ---------- */
   MP.screens.offline = function () {
     return MP.screens.records();
-    const orders = S.transactions.filter((t) => t.type === "buy" || t.type === "recharge").slice(0, 4);
-    return `<div class="screen-inner">
-      ${MP.appbar("Offline Recharge", { sub: "Deposit at a partner store", right: `<button class="icon-btn" data-nav="support" aria-label="Help">${MP.icon("headset", 17)}</button>` })}
-      <div class="page">
-        <div class="card-grad">
-          <div class="row between" style="position:relative;z-index:2">
-            <div>
-              <div class="tiny" style="opacity:.75">Partner deposit</div>
-              <div style="font-size:19px;font-weight:900;margin-top:3px">Cash / UPI at store</div>
-              <div class="tiny" style="opacity:.75;margin-top:4px">Deposit ₹100 – ₹50,000 · Instant RP</div>
-            </div>
-            <img src="${A("app/MeteorPay/serviceIcon.png")}" alt="" style="width:58px;height:58px;object-fit:contain" />
-          </div>
-        </div>
-
-        <div class="section">
-          <div class="section-head"><div class="section-title">Partner deposit details</div><span class="chip primary">Store #MP-204</span></div>
-          <div class="card">
-            <div class="copy-line mb8"><div><div class="cl-label">Account name</div><div class="cl-value">X Pay Retail Pvt Ltd</div></div><button class="copy-btn" data-copy="X Pay Retail Pvt Ltd">Copy</button></div>
-            <div class="copy-line mb8"><div><div class="cl-label">Bank account</div><div class="cl-value">5021 4478 9902 1145</div></div><button class="copy-btn" data-copy="5021447899021145">Copy</button></div>
-            <div class="copy-line"><div><div class="cl-label">IFSC code</div><div class="cl-value">HDFC0002451</div></div><button class="copy-btn" data-copy="HDFC0002451">Copy</button></div>
-          </div>
-        </div>
-
-        <div class="card mt12">
-          <label class="label">Deposit amount</label>
-          <div class="input-wrap soft"><span class="input-icon">₹</span><input id="offlineAmount" type="number" inputmode="decimal" placeholder="Enter amount (min ₹100)" /></div>
-          <label class="label mt12">UTR / reference number</label>
-          <div class="input-wrap soft"><span class="input-icon">${MP.icon("list", 18)}</span><input id="offlineUtr" type="text" inputmode="numeric" maxlength="12" placeholder="12-digit UTR number" /></div>
-          <label class="label mt12">Payment screenshot</label>
-          <label class="upload-box" id="offlineUpload">
-            <input type="file" accept="image/*" data-upload="offline" />
-            <span class="u-icon">${MP.icon("image", 19)}</span>
-            <span class="u-text">Tap to upload screenshot</span>
-          </label>
-          <button class="btn btn-primary btn-block mt16" data-action="offline-submit">Submit deposit</button>
-          <div class="form-error center" id="offlineError"></div>
-        </div>
-
-        <div class="section">
-          <div class="progress"><span style="width:72%"></span></div>
-          <div class="row between mt8"><span class="tiny muted">Monthly deposit limit</span><span class="tiny bold">₹36,000 / ₹50,000</span></div>
-        </div>
-
-        <div class="section">
-          <div class="section-head"><div class="section-title">Deposit history</div><button class="link" data-nav="records">View all</button></div>
-          ${orders.length ? `<div class="list">${orders.map((t) => `<div>${MP.txRow(t)}</div>`).join("")}</div>` : MP.empty("emptyData/ic_no_order.png", "No deposits yet", "Your deposit history will appear here.")}
-        </div>
-      </div>
-    </div>`;
   };
 
   /* ---------- mine ---------- */

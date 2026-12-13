@@ -167,10 +167,12 @@ awaiting_payment     pending                      pending
 
 `auto_settle_seconds` controls the worker that runs in `server.js`:
 
-- `> 0` (default `10`) - pending orders settle automatically once they are that old.
-  The app's "Check status" button calls `POST /api/orders/:id/check`, which applies the
-  same rule, so the app reflects settlement immediately.
-- `0` - nothing settles automatically. Every order waits for a human in **Admin -> Orders**.
+- Buy, recharge and withdraw orders **always** wait for a human in
+  **Admin -> Orders**. Only the retired sell flow may settle automatically.
+- For sell orders, `> 0` (default `10`) settles once the order is that old. The app's
+  "Check status" button calls `POST /api/orders/:id/check`, which applies the same rule,
+  so the app reflects settlement immediately.
+- `0` - nothing settles automatically.
 
 An order with `hold = 1` is never auto-settled, so it always waits for a human review.
 
@@ -268,7 +270,7 @@ Authenticated requests send `Authorization: Bearer <token>`.
 | `POST` | `/api/orders/withdraw` | `{ amount, method, cardId?, address? }` |
 | `GET` | `/api/orders` | User's orders |
 | `GET` | `/api/orders/:id` | One order |
-| `POST` | `/api/orders/:id/check` | Settle if the auto-settle window has elapsed |
+| `POST` | `/api/orders/:id/check` | Auto-settle a legacy sell order once its window elapsed |
 
 Write endpoints accept an optional `Idempotency-Key` header and replay the stored response.
 

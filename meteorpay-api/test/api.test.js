@@ -49,6 +49,17 @@ function api(method, url, { token, body, headers } = {}) {
   });
 }
 
+// Some flows need an admin before the dedicated admin test runs.
+async function adminToken() {
+  if (tokens.admin) return tokens.admin;
+  const login = await api("POST", "/api/admin/login", {
+    body: { phone: "9000000001", password: "Test-Admin-2026!" },
+  });
+  assert.equal(login.status, 200);
+  tokens.admin = login.body.token;
+  return tokens.admin;
+}
+
 test.before(async () => {
   if (!server.listening) {
     await new Promise((resolve) => server.once("listening", resolve));
@@ -270,19 +281,35 @@ test("sell above balance is rejected", async () => {
 
 /* ---------------- recharge / withdraw ---------------- */
 
-test("USDT recharge credits the wallet", async () => {
-  const before = (await api("GET", "/api/state", { token: tokens.user })).body.state.balances.usdt;
+test("USDT recharge waits for admin approval, then credits the wallet and RP bonus", async () => {
+  const before = (await api("GET", "/api/state", { token: tokens.user })).body.state.balances;
   const res = await api("POST", "/api/orders/recharge", {
     token: tokens.user,
-    body: { amount: 25, network: "TRC20", txHash: "abc123def456" },
+    body: { amount: 100, network: "TRC20", txHash: "abc123def456" },
   });
   assert.equal(res.status, 201);
+  assert.equal(res.body.order.status, "pending");
+
+  // Deposits are manual: the auto-settle worker must leave them alone.
   await new Promise((r) => setTimeout(r, 1500));
   const check = await api("POST", `/api/orders/${res.body.order.id}/check`, { token: tokens.user });
-  assert.ok(check.body.state.balances.usdt >= before + 25 - 0.001);
+  assert.equal(check.body.order.status, "pending");
+  assert.ok(check.body.state.balances.usdt <= before.usdt + 0.001);
+  assert.equal(Math.round(check.body.state.balances.rp), Math.round(before.rp));
+
+  const approved = await api("POST", `/api/admin/orders/${res.body.order.id}/approve`, {
+    token: await adminToken(),
+  });
+  assert.equal(approved.status, 200);
+  assert.equal(approved.body.order.status, "completed");
+
+  const after = (await api("GET", "/api/state", { token: tokens.user })).body.state.balances;
+  assert.ok(after.usdt >= before.usdt + 100 - 0.001);
+  // 100 USDT earns the ₹500 recharge bonus.
+  assert.equal(Math.round(after.rp - before.rp), 500);
 });
 
-test("withdrawal requires a payout account and locks RP", async () => {
+test("withdrawal requires a payout account, locks RP and waits for approval", async () => {
   const state = (await api("GET", "/api/state", { token: tokens.user })).body.state;
   const lockedBefore = state.balances.lockedRp;
   const rpBefore = state.balances.rp;
@@ -291,11 +318,25 @@ test("withdrawal requires a payout account and locks RP", async () => {
     body: { amount: 1000, method: "upi", cardId: state.cards[0].id },
   });
   assert.equal(res.status, 201);
+  assert.equal(res.body.order.status, "pending");
   assert.equal(Math.round(res.body.state.balances.lockedRp - lockedBefore), 1000);
+
+  // Auto-settlement must not pay a withdrawal; only an admin can.
   await new Promise((r) => setTimeout(r, 1500));
   const check = await api("POST", `/api/orders/${res.body.order.id}/check`, { token: tokens.user });
-  assert.equal(check.body.order.status, "success");
-  assert.equal(Math.round(rpBefore - check.body.state.balances.rp), 1000);
+  assert.equal(check.body.order.status, "pending");
+  // The amount stays locked, not spent, while the payout is pending.
+  assert.equal(Math.round(check.body.state.balances.lockedRp - lockedBefore), 1000);
+
+  const approved = await api("POST", `/api/admin/orders/${res.body.order.id}/approve`, {
+    token: await adminToken(),
+  });
+  assert.equal(approved.status, 200);
+  assert.equal(approved.body.order.status, "completed");
+
+  const after = (await api("GET", "/api/state", { token: tokens.user })).body.state.balances;
+  assert.equal(Math.round(rpBefore - after.rp), 1000);
+  assert.equal(Math.round(after.lockedRp), Math.round(lockedBefore));
 });
 
 test("withdrawals below the 500 rupee minimum are rejected", async () => {

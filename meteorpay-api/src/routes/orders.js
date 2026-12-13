@@ -153,7 +153,7 @@ router.post("/:id/check", (req, res, next) => {
     const s = settings.load();
     const pending = ["awaiting_payment", "under_review", "pending", "processing"].includes(row.status);
     const age = Date.now() - Number(row.created_at);
-    if (row.type !== "buy" && pending && Number(s.auto_settle_seconds) > 0 && age >= Number(s.auto_settle_seconds) * 1000) {
+    if (row.type === "sell" && pending && Number(s.auto_settle_seconds) > 0 && age >= Number(s.auto_settle_seconds) * 1000) {
       orders.approve(row.id, "auto-settle");
     }
     const fresh = orders.getByPublicId(req.params.id);

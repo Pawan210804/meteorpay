@@ -114,7 +114,9 @@ function startWorker() {
       const seconds = Number(settings.one("auto_settle_seconds") || 0);
       if (seconds <= 0) return;
       const cutoff = Date.now() - seconds * 1000;
-      const rows = all(`SELECT id FROM orders WHERE status IN ('awaiting_payment','under_review','pending','processing') AND type != 'buy' AND hold = 0 AND created_at <= ? ORDER BY created_at LIMIT 20`, cutoff);
+      // Only the retired sell flow may auto-settle. Buy, recharge and withdraw
+      // always wait for an authorised admin/finance approval.
+      const rows = all(`SELECT id FROM orders WHERE status IN ('awaiting_payment','under_review','pending','processing') AND type = 'sell' AND hold = 0 AND created_at <= ? ORDER BY created_at LIMIT 20`, cutoff);
       for (const row of rows) {
         try { orders.approve(row.id, "auto-settle"); } catch (err) { console.warn("[worker] could not settle order", row.id, err.message); }
       }
