@@ -39,6 +39,7 @@ A new database starts empty: no customers and no staff. Create the owner account
 
 - `meteorpay-api/README.md` - API, ledger, roles, configuration and operations
 - `meteorpay-api/DEPLOY.md` - Docker, VPS, HTTPS, backups and the go-live checklist
+- `deploy/FREE-HOSTING.md` - a permanent ₹0 backend on Oracle Cloud Always Free
 - `meteorpay-web/README.md` - screens, structure and how the app talks to the API
 
 ## Keeping the demo online

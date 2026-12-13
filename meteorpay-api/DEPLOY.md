@@ -14,6 +14,10 @@ can run.
 You can still host the *frontend* on Vercel/Netlify and keep the API elsewhere - see
 [Split frontend](#split-frontend).
 
+> **₹0, permanently:** a free Oracle Cloud Always Free VM running systemd + Caddy is
+> covered step by step in [`deploy/FREE-HOSTING.md`](../deploy/FREE-HOSTING.md).
+> Path B below is the same setup for a paid VPS.
+
 > **Before anything else:** payments are not wired up. Buy/sell/withdraw orders are
 > settled by a human in `/admin`. Treat any public deployment without real payment rails
 > as a staging environment, not a place to take real money.
