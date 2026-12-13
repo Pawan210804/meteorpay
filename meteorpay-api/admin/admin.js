@@ -1790,12 +1790,40 @@
     }
 
     if (act === "approve") {
+      const id = el.dataset.id;
+      const o = ((S.data.orders && S.data.orders.orders) || []).find((x) => x.public_id === id);
+      const meta = (o && o.meta) || {};
+      const rows = [];
+      if (o) {
+        rows.push(["Customer", `${o.user_name} \u00b7 ${o.user_phone}`]);
+        rows.push(["Order type", o.type]);
+        if (o.type === "withdraw") {
+          rows.push(["Pay to", `${o.method || meta.method || "-"} \u00b7 ${meta.ref || o.utr || "-"}`]);
+          rows.push(["Amount", "\u20b9" + inr(o.amount)]);
+          rows.push(["Fee", "\u20b9" + inr(o.fee)]);
+          rows.push(["Net payout", "\u20b9" + inr(o.net)]);
+        } else if (o.type === "recharge") {
+          rows.push(["Deposit", usdt(o.amount) + " USDT (" + (meta.network || o.method || "-") + ")"]);
+          rows.push(["TX / ref", meta.ref || o.utr || "-"]);
+          if (Number(meta.bonusRpMinor || 0) > 0) rows.push(["RP bonus", "\u20b9" + inr(meta.bonusRpMinor)]);
+        } else {
+          rows.push(["Amount paid", "\u20b9" + inr(o.amount)]);
+          rows.push(["RP to credit", "\u20b9" + inr(o.credit)]);
+          rows.push(["UTR", o.utr || meta.ref || "-"]);
+        }
+        rows.push(["Created", dt(o.created_at)]);
+      }
       openModal(`
-        <h3>Approve order ${esc(el.dataset.id)}</h3>
-        <div class="sub">This posts the ledger entries and credits the customer. It cannot be undone from here.</div>
+        <h3>Approve order ${esc(id)}</h3>
+        <div class="sub">${
+          o && o.type === "withdraw"
+            ? "Pay the customer to the account above, then approve. This releases the locked RP and marks the payout complete."
+            : "This posts the ledger entries and credits the customer. It cannot be undone from here."
+        }</div>
+        ${rows.map(([k, v]) => `<div class="kv"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join("")}
         <div class="row end">
           <button class="btn" data-act="modal-close">Cancel</button>
-          <button class="btn primary" data-act="do-approve" data-id="${esc(el.dataset.id)}">Approve & settle</button>
+          <button class="btn primary" data-act="do-approve" data-id="${esc(id)}">Approve &amp; settle</button>
         </div>`);
       return;
     }
