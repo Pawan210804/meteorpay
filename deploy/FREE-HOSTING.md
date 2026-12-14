@@ -20,8 +20,9 @@ account.
 
 This guide uses **Oracle Cloud + Ubuntu 24.04 + systemd + Caddy + DuckDNS**. Caddy
 gets a real Let's Encrypt certificate automatically; DuckDNS gives you a free
-hostname, so you do not need to buy a domain. The Netlify app can keep working
-exactly as it does now by proxying `/api/*` to the VM.
+hostname, so you do not need to buy a domain. The one VM then serves the app, the
+admin console and the API on a single origin, so Netlify and the quick tunnel both
+retire.
 
 > If you already own a domain, skip DuckDNS and use that name in Caddy - same
 > steps, nicer URL. You can also replace the open ports with a free Cloudflare
@@ -224,28 +225,36 @@ journalctl -u caddy -n 30 --no-pager   # watch the certificate being issued
 `https://xpay-demo.duckdns.org/api/health`, `/` (mobile app) and `/admin` should
 all answer. ACME needs port 80 reachable, which step 2 already fixed.
 
-## 8. Point the Netlify app at the VM
+## 8. Open the site - Netlify is not needed
 
-With the VM serving the whole stack you can use it directly. If you want to keep
-the Netlify URL, make Netlify proxy `/api/*` to the VM:
+The API already serves the mobile app (`FRONTEND_DIR`) and the admin console, so
+the VM is the whole product on **one origin**:
 
-```bash
-cd /path/to/meteorpay
-node deploy/set-api-origin.js https://xpay-demo.duckdns.org
-node deploy/build-netlify.js
-netlify deploy --prod --dir=dist
-```
+| URL | What it is |
+| --- | --- |
+| `https://xpay-demo.duckdns.org/` | the app customers use |
+| `https://xpay-demo.duckdns.org/admin` | the admin back office |
+| `https://xpay-demo.duckdns.org/api/health` | the API |
 
-Then **stop the local supervisor** (`Ctrl+C`, or kill `node deploy/supervise.js`).
-It rewrites `_redirects` back to its quick tunnel whenever the tunnel changes, and
-the two would keep overwriting each other.
-
-Check from anywhere:
+No proxy rule, no second host, nothing that can drift out of sync:
 
 ```bash
-curl -s https://meteorpay.netlify.app/api/health
 curl -s https://xpay-demo.duckdns.org/api/health
+curl -sI https://xpay-demo.duckdns.org/
+curl -sI https://xpay-demo.duckdns.org/admin
 ```
+
+Then **stop the local supervisor** on your PC (`node deploy/supervise.js`) and let
+the quick tunnel die with it. It only exists to bridge the gap while the API runs
+on your desktop.
+
+> **Why not keep the Netlify URL?** Netlify's free plan blocks new deploys once
+> credit usage is exceeded (`Account credit usage exceeded - new deploys are
+> blocked until credits are added`), which is exactly what took
+> `meteorpay.netlify.app` down with a 502. One origin on the VM avoids that
+> failure mode entirely. If the plan is ever restored, the split setup still
+> works: `node deploy/set-api-origin.js https://xpay-demo.duckdns.org`,
+> `node deploy/build-netlify.js`, `netlify deploy --prod --dir=dist`.
 
 ## 9. Keep it healthy
 
@@ -278,7 +287,7 @@ volume and backups are yours: create a new instance and restore the database.
 - Ubuntu VM, public IPv4, 46 GB boot disk, 10 TB/month egress: ₹0.
 - DuckDNS hostname: ₹0.
 - Let's Encrypt certificate via Caddy: ₹0, renewed automatically.
-- Netlify static hosting: ₹0 on the current plan.
+- Netlify: not required at all - the VM serves the app, the admin and the API.
 - Backups on the same disk: ₹0 (copy one off the VM occasionally).
 
 The only paid thing in a mature setup is a custom domain and/or an offsite backup
