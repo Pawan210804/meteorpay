@@ -1,5 +1,8 @@
 # Free, permanent hosting for the X Pay backend
 
+> New to servers? Follow **[`EASY-STEPS.md`](EASY-STEPS.md)** instead - same plan,
+> plain language, every link included. This file is the technical reference.
+
 The API needs three things that free "app platforms" usually take away: an
 **always-on process**, a **persistent disk** for SQLite, and **no cold starts**.
 That rules out Render's free web services (they sleep and their free tier has no
