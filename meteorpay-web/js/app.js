@@ -326,12 +326,15 @@
     const phone = ($("#authPhone") || {}).value || "";
     const pass = ($("#authPassword") || {}).value || "";
     const name = ($("#regName") || {}).value || "";
+    const email = ($("#regEmail") || {}).value || "";
     const invite = ($("#regInvite") || {}).value || "";
     let ok = true;
     const phoneErr = $("#phoneError");
     const passErr = $("#passError");
+    const emailErr = $("#emailError");
     if (phoneErr) phoneErr.textContent = "";
     if (passErr) passErr.textContent = "";
+    if (emailErr) emailErr.textContent = "";
     if (!/^\d{10}$/.test(phone.trim())) {
       if (phoneErr) phoneErr.textContent = "Please enter a valid 10-digit mobile number.";
       ok = false;
@@ -342,6 +345,10 @@
     }
     if (MP.ui.authMode === "register" && name.trim().length < 2) {
       if (phoneErr) phoneErr.textContent = "Please enter your full name.";
+      ok = false;
+    }
+    if (MP.ui.authMode === "register" && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) {
+      if (emailErr) emailErr.textContent = "Please enter a valid email address.";
       ok = false;
     }
     if (!ok) return;
@@ -363,7 +370,7 @@
         return;
       }
       try {
-        await MP.login({ mode, phone: phone.trim(), password: pass, name: name.trim(), invite: invite.trim() });
+        await MP.login({ mode, phone: phone.trim(), email: email.trim(), password: pass, name: name.trim(), invite: invite.trim() });
         S.loggedIn = true;
         MP.ui.stack = ["home"];
         MP.go("home");
@@ -373,7 +380,12 @@
           btn.disabled = false;
           btn.innerHTML = (mode === "register" ? "Create Account" : "Login") + " " + MP.icon("arrowUpRight", 18);
         }
-        const target = mode === "register" ? $("#phoneError") : $("#passError");
+        const target =
+          mode === "register"
+            ? /email/i.test(err.message)
+              ? $("#emailError")
+              : $("#phoneError")
+            : $("#passError");
         if (target) target.textContent = err.message;
         else MP.toast(err.message);
       }
@@ -407,6 +419,10 @@
             <div class="input-wrap soft"><span class="prefix">+91</span><span class="input-icon" style="margin-left:2px">${MP.icon("phone", 18)}</span><input id="forgotPhone" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number" value="${MP.esc(phone)}" autocomplete="tel" /></div>
           </div>
           <div class="field">
+            <label class="label">Registered email address</label>
+            <div class="input-wrap soft"><span class="input-icon">${MP.icon("mail", 18)}</span><input id="forgotEmail" type="email" inputmode="email" placeholder="you@example.com" autocomplete="email" /></div>
+          </div>
+          <div class="field">
             <label class="label">New password</label>
             <div class="input-wrap soft"><span class="input-icon">${MP.icon("lock", 18)}</span><input id="forgotPass" type="password" placeholder="Create a password (min 8)" autocomplete="new-password" /></div>
           </div>
@@ -416,30 +432,41 @@
           </div>
           <div class="form-error" id="forgotError"></div>
           <button class="btn btn-primary btn-block mt8" type="submit">Reset password</button>
-          <div class="tiny muted mt12" style="text-align:center;line-height:1.6">For your security, support confirms it is really you on Telegram @Xpayofficial0 before the new password works.</div>
+          <div class="tiny muted mt12" style="text-align:center;line-height:1.6">If this email matches the one on your account, your password changes immediately. Otherwise support verifies you on Telegram @Xpayofficial0.</div>
         </form>`,
     }));
   }
 
   function submitForgot(e) {
     const phone = (($("#forgotPhone") || {}).value || "").trim();
+    const email = (($("#forgotEmail") || {}).value || "").trim();
     const p1 = ($("#forgotPass") || {}).value || "";
     const p2 = ($("#forgotPass2") || {}).value || "";
     const err = $("#forgotError");
     const fail = (msg) => { if (err) err.textContent = msg; else MP.toast(msg); };
     if (err) err.textContent = "";
     if (!/^\d{10}$/.test(phone)) return fail("Enter your registered 10-digit mobile number.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return fail("Enter your registered email address.");
     if (p1.length < 8) return fail("New password must be at least 8 characters.");
     if (p1 !== p2) return fail("Passwords do not match.");
     const btn = e.target.querySelector('button[type="submit"]');
     if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Please wait…'; }
-    MP.api("/auth/forgot", { method: "POST", body: { phone, password: p1 } })
-      .then(() => {
+    MP.api("/auth/forgot", { method: "POST", body: { phone, email, password: p1 } })
+      .then((res) => {
         closeSheet();
+        if (res && res.approved) {
+          openModal(modalWrap(`
+            <div class="badge-icon" style="margin:0 auto 12px;width:54px;height:54px;border-radius:18px">${MP.icon("check", 26)}</div>
+            <div class="modal-title">Password changed</div>
+            <div class="modal-sub">Your registered email matched, so your password was reset automatically. Sign in with your new password.</div>
+            <button class="btn btn-primary btn-block mt16" data-close-modal>Go to login</button>
+          `));
+          return;
+        }
         openModal(modalWrap(`
           <div class="badge-icon" style="margin:0 auto 12px;width:54px;height:54px;border-radius:18px">${MP.icon("telegram", 24)}</div>
           <div class="modal-title">Request sent</div>
-          <div class="modal-sub">Message <b>@Xpayofficial0</b> on Telegram from your registered number so support can confirm it is you. Once approved, sign in with your new password.</div>
+          <div class="modal-sub">The email did not match our records, so support needs to verify you. Message <b>@Xpayofficial0</b> on Telegram from your registered number. Once approved, sign in with your new password.</div>
           <a class="btn btn-primary btn-block mt16" href="https://t.me/Xpayofficial0" target="_blank" rel="noopener">Open Telegram support</a>
           <button class="btn btn-ghost btn-block mt4" data-close-modal>Close</button>
         `));

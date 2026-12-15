@@ -696,12 +696,13 @@
       <div class="card pad">
         <h3>Customer password reset requests</h3>
         <div class="small muted" style="margin:6px 0 12px;line-height:1.6">
-          A customer who forgot their password picks a new one in the app. Nothing changes until you approve it here.
+          A customer who forgot their password picks a new one in the app. If they enter their registered email it is approved automatically;
+          requests with a different email wait here. Nothing changes until you approve it.
           Verify the person first (Telegram support chat from their registered number).
           Approving signs them out everywhere and switches them to the new password they chose.
         </div>
         <table>
-          <thead><tr><th>Requested</th><th>Customer</th><th>Phone</th><th>Account</th><th></th></tr></thead>
+          <thead><tr><th>Requested</th><th>Customer</th><th>Phone</th><th>Email</th><th>Account</th><th></th></tr></thead>
           <tbody>
             ${
               list.length
@@ -712,6 +713,7 @@
                 <td class="nowrap muted">${dt(r.requestedAt)}</td>
                 <td><b>${esc(r.name)}</b><div class="small muted mono">${esc(r.userId)}</div></td>
                 <td class="mono">${esc(r.phone)}</td>
+                <td class="mono">${esc(r.email || "—")}</td>
                 <td>${badge(r.userStatus)}</td>
                 <td class="right nowrap">
                   <button class="btn sm green" data-act="reset-approve" data-id="${r.id}" data-name="${esc(r.name)}" data-phone="${esc(r.phone)}">Approve</button>
@@ -720,7 +722,7 @@
               </tr>`
                     )
                     .join("")
-                : `<tr><td colspan="5" class="empty">No pending reset requests</td></tr>`
+                : `<tr><td colspan="6" class="empty">No pending reset requests</td></tr>`
             }
           </tbody>
         </table>

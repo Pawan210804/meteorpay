@@ -34,7 +34,7 @@ function uniqueInviteCode(name) {
   return "MP" + String(Date.now()).slice(-8);
 }
 
-function register({ name, phone, password, invite }, req) {
+function register({ name, phone, email, password, invite }, req) {
   return tx(() => {
     const cleanPhone = String(phone);
     if (get("SELECT id FROM users WHERE phone = ?", cleanPhone)) {
@@ -50,10 +50,11 @@ function register({ name, phone, password, invite }, req) {
 
     const now = Date.now();
     const created = run(
-      `INSERT INTO users (public_id, phone, name, password_hash, role, status, vip, invite_code, referred_by, created_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO users (public_id, phone, email, name, password_hash, role, status, vip, invite_code, referred_by, created_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
       publicId(),
       cleanPhone,
+      String(email || "").trim().toLowerCase(),
       String(name),
       hashPassword(String(password)),
       "user",
@@ -165,14 +166,44 @@ function revokeOthers(userId, keepSid) {
   );
 }
 
-/* The customer chooses the new password, but nothing changes until an admin
- * approves: with no SMS or email there is no other way to prove who is asking,
- * so support verifies them first. Unknown numbers get the same answer and the
- * same hashing work as real ones. Only the hash is queued, never the password. */
-function requestPasswordReset({ phone, password }) {
+/* The customer picks a new password. If the supplied email matches the one on
+ * the account, the reset is approved automatically; otherwise it waits for an
+ * admin to verify the customer. Unknown numbers and wrong emails get the same
+ * pending answer. Only the hash is stored, never the plain password. */
+function requestPasswordReset({ phone, email, password }) {
   const passwordHash = hashPassword(String(password));
   const user = users.findByPhone(phone);
-  if (!user || user.status !== "active") return;
+  if (!user || user.status !== "active") return { approved: false };
+
+  const registered = String(user.email || "").trim().toLowerCase();
+  const supplied = String(email || "").trim().toLowerCase();
+  if (registered && supplied === registered) {
+    tx(() => {
+      run("UPDATE users SET password_hash = ? WHERE id = ?", passwordHash, user.id);
+      // Old pending requests must not be able to overwrite the new password later.
+      run("DELETE FROM password_resets WHERE user_id = ? AND status = 'pending'", user.id);
+      const now = Date.now();
+      run(
+        `INSERT INTO password_resets (user_id, password_hash, status, created_at, decided_at, decided_by)
+         VALUES (?,?,?,?,?,?)`,
+        user.id,
+        passwordHash,
+        "approved",
+        now,
+        now,
+        "auto:email"
+      );
+      revokeAll(user.id);
+    });
+    notifications.push(
+      user.id,
+      "Password changed",
+      "Your password was reset using your registered email. If this wasn't you, contact support immediately.",
+      "security"
+    );
+    return { approved: true, userId: user.public_id };
+  }
+
   tx(() => {
     run("DELETE FROM password_resets WHERE user_id = ? AND status = 'pending'", user.id);
     run(
@@ -183,6 +214,7 @@ function requestPasswordReset({ phone, password }) {
       Date.now()
     );
   });
+  return { approved: false };
 }
 
 module.exports = { register, login, adminLogin, logout, revokeAll, revokeOthers, issueSession, requestPasswordReset };

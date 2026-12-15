@@ -1,6 +1,7 @@
 "use strict";
 const express = require("express");
 const v = require("../lib/validate");
+const { audit } = require("../lib/audit");
 const auth = require("../services/auth");
 const users = require("../services/users");
 const snapshot = require("../services/snapshot");
@@ -16,10 +17,11 @@ router.post("/register", authLimiter, (req, res, next) => {
     const body = req.body || {};
     const name = v.str(body.name, "Full name", { min: 2, max: 60 });
     const phone = v.phone(body.phone);
+    const email = v.email(body.email, { required: true });
     const password = v.newPassword(body.password);
     const invite = v.str(body.invite, "Invite code", { required: false, max: 20 }).toUpperCase();
 
-    const { user, session } = auth.register({ name, phone, password, invite }, req);
+    const { user, session } = auth.register({ name, phone, email, password, invite }, req);
     res.status(201).json({
       token: session.token,
       expiresAt: session.expiresAt,
@@ -46,15 +48,17 @@ router.post("/login", authLimiter, (req, res, next) => {
   }
 });
 
-// Forgot password: the customer picks a new password now, an admin approves it
-// later from the back office.
+// Forgot password: a matching registered email approves the reset at once;
+// otherwise it waits for admin approval in the back office.
 router.post("/forgot", authLimiter, (req, res, next) => {
   try {
     const body = req.body || {};
     const phone = v.phone(body.phone);
+    const email = v.email(body.email, { required: true });
     const password = v.newPassword(body.password);
-    auth.requestPasswordReset({ phone, password });
-    res.json({ ok: true });
+    const result = auth.requestPasswordReset({ phone, email, password });
+    if (result.approved) audit("system", "user.password_reset_auto", result.userId, { via: "email" }, req.ip);
+    res.json({ ok: true, approved: result.approved });
   } catch (err) {
     next(err);
   }

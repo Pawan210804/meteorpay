@@ -147,23 +147,30 @@ test("state matches the shape the mobile UI renders", async () => {
 
 test("registration validates and creates an account with a welcome bonus", async () => {
   const bad = await api("POST", "/api/auth/register", {
-    body: { name: "T", phone: "123", password: "123" },
+    body: { name: "T", phone: "123", email: "bad", password: "123" },
   });
   assert.equal(bad.status, 400);
 
+  const noEmail = await api("POST", "/api/auth/register", {
+    body: { name: "No Mail", phone: "9777000177", password: "valid-pass-123" },
+  });
+  assert.equal(noEmail.status, 400);
+  assert.match(noEmail.body.error.message, /Email/i);
+
   const res = await api("POST", "/api/auth/register", {
-    body: { name: "Test Trader", phone: "9812345678", password: "trader123", invite: "TESTREF01" },
+    body: { name: "Test Trader", phone: "9812345678", email: "Trader@Example.com", password: "trader123", invite: "TESTREF01" },
   });
   assert.equal(res.status, 201);
   tokens.trader = res.body.token;
   ctx.trader = res.body.state;
   assert.equal(res.body.state.balances.rp, 50);
+  assert.equal(res.body.state.user.email, "trader@example.com");
   assert.equal(res.body.state.user.inviteCode.startsWith("TESTTR"), true);
 });
 
 test("duplicate phone is rejected", async () => {
   const res = await api("POST", "/api/auth/register", {
-    body: { name: "Clone", phone: "9876543210", password: "clone-user-9876" },
+    body: { name: "Clone", phone: "9876543210", email: "clone@example.com", password: "clone-user-9876" },
   });
   assert.equal(res.status, 409);
 });
@@ -171,7 +178,7 @@ test("duplicate phone is rejected", async () => {
 test("phone numbers that start with 91 or carry a country code are handled", async () => {
   // 9123456789 is a normal 10-digit number that happens to start with "91".
   const local = await api("POST", "/api/auth/register", {
-    body: { name: "Prefix User", phone: "9123456789", password: "prefix1234" },
+    body: { name: "Prefix User", phone: "9123456789", email: "prefix@example.com", password: "prefix1234" },
   });
   assert.equal(local.status, 201);
   assert.equal(local.body.state.user.phone, "9123456789");
@@ -816,33 +823,41 @@ test("security headers are set on API and HTML responses", async () => {
 
 test("weak and common passwords are rejected at registration", async () => {
   const res = await api("POST", "/api/auth/register", {
-    body: { name: "Weak User", phone: "9777000101", password: "password123" },
+    body: { name: "Weak User", phone: "9777000101", email: "weak@example.com", password: "password123" },
   });
   assert.equal(res.status, 400);
   assert.match(res.body.error.message, /common|predictable/i);
 });
 
 test("forgot password needs admin approval and signs out old sessions", async () => {
+  rateBuckets.clear();
   const phone = "9777000133";
   const oldPass = "old-password-123";
   const newPass = "new-password-456";
   const created = await api("POST", "/api/auth/register", {
-    body: { name: "Reset User", phone, password: oldPass },
+    body: { name: "Reset User", phone, email: "reset@example.com", password: oldPass },
   });
   assert.equal(created.status, 201);
   const oldToken = created.body.token;
 
-  const weak = await api("POST", "/api/auth/forgot", { body: { phone, password: "short" } });
+  const weak = await api("POST", "/api/auth/forgot", {
+    body: { phone, email: "wrong@example.com", password: "short" },
+  });
   assert.equal(weak.status, 400);
 
   // Same generic answer for a number that has no account.
-  const unknown = await api("POST", "/api/auth/forgot", { body: { phone: "9777000199", password: newPass } });
+  const unknown = await api("POST", "/api/auth/forgot", {
+    body: { phone: "9777000199", email: "nobody@example.com", password: newPass },
+  });
   assert.equal(unknown.status, 200);
-  assert.deepEqual(unknown.body, { ok: true });
+  assert.deepEqual(unknown.body, { ok: true, approved: false });
 
-  const requested = await api("POST", "/api/auth/forgot", { body: { phone, password: newPass } });
+  // A wrong email never auto-approves; it queues for manual admin approval.
+  const requested = await api("POST", "/api/auth/forgot", {
+    body: { phone, email: "other@example.com", password: newPass },
+  });
   assert.equal(requested.status, 200);
-  assert.deepEqual(requested.body, { ok: true });
+  assert.deepEqual(requested.body, { ok: true, approved: false });
 
   // Nothing changes until approval.
   const stillOld = await api("POST", "/api/auth/login", { body: { phone, password: oldPass } });
@@ -857,6 +872,7 @@ test("forgot password needs admin approval and signs out old sessions", async ()
   const req = listed.body.resets.find((r) => r.phone === phone);
   assert.ok(req, "pending request is listed");
   assert.equal(req.userStatus, "active");
+  assert.equal(req.email, "reset@example.com");
   assert.equal((await api("POST", `/api/admin/password-resets/${req.id}/approve`, { token: tokens.finance })).status, 403);
 
   const approved = await api("POST", `/api/admin/password-resets/${req.id}/approve`, { token: tokens.admin });
@@ -873,15 +889,16 @@ test("forgot password needs admin approval and signs out old sessions", async ()
 });
 
 test("rejecting a password reset keeps the old password", async () => {
+  rateBuckets.clear();
   const phone = "9777000144";
   const oldPass = "old-password-123";
   const newPass = "new-password-456";
   const created = await api("POST", "/api/auth/register", {
-    body: { name: "Reject User", phone, password: oldPass },
+    body: { name: "Reject User", phone, email: "reject@example.com", password: oldPass },
   });
   assert.equal(created.status, 201);
 
-  await api("POST", "/api/auth/forgot", { body: { phone, password: newPass } });
+  await api("POST", "/api/auth/forgot", { body: { phone, email: "wrong@example.com", password: newPass } });
   const listed = await api("GET", "/api/admin/password-resets", { token: tokens.admin });
   const req = listed.body.resets.find((r) => r.phone === phone);
   assert.ok(req);
@@ -895,13 +912,55 @@ test("rejecting a password reset keeps the old password", async () => {
   assert.equal((await api("POST", "/api/auth/login", { body: { phone, password: oldPass } })).status, 200);
 });
 
+test("a matching registered email approves the password reset automatically", async () => {
+  rateBuckets.clear();
+  const phone = "9777000155";
+  const oldPass = "old-password-123";
+  const autoPass = "auto-password-456";
+  const created = await api("POST", "/api/auth/register", {
+    body: { name: "Auto User", phone, email: "Auto.User@Example.com", password: oldPass },
+  });
+  assert.equal(created.status, 201);
+  const oldToken = created.body.token;
+
+  // A wrong email first queues a pending request...
+  const wrong = await api("POST", "/api/auth/forgot", {
+    body: { phone, email: "wrong@example.com", password: "pending-pass-789" },
+  });
+  assert.deepEqual(wrong.body, { ok: true, approved: false });
+  const pending = (await api("GET", "/api/admin/password-resets", { token: tokens.admin })).body.resets.find(
+    (r) => r.phone === phone
+  );
+  assert.ok(pending);
+
+  // ...then the matching email (case-insensitive) approves at once.
+  const auto = await api("POST", "/api/auth/forgot", {
+    body: { phone, email: "auto.user@example.com", password: autoPass },
+  });
+  assert.equal(auto.status, 200);
+  assert.deepEqual(auto.body, { ok: true, approved: true });
+
+  // The stale pending request is gone and can never overwrite the new password.
+  const after = await api("GET", "/api/admin/password-resets", { token: tokens.admin });
+  assert.ok(!after.body.resets.some((r) => r.phone === phone));
+  assert.equal((await api("POST", `/api/admin/password-resets/${pending.id}/approve`, { token: tokens.admin })).status, 404);
+
+  assert.equal((await api("GET", "/api/state", { token: oldToken })).status, 401);
+  assert.equal((await api("POST", "/api/auth/login", { body: { phone, password: oldPass } })).status, 401);
+  assert.equal((await api("POST", "/api/auth/login", { body: { phone, password: "pending-pass-789" } })).status, 401);
+  const fresh = await api("POST", "/api/auth/login", { body: { phone, password: autoPass } });
+  assert.equal(fresh.status, 200);
+  const notes = (await api("GET", "/api/state", { token: fresh.body.token })).body.state.notifications || [];
+  assert.ok(notes.some((n) => /Password changed/.test(n.title)));
+});
+
 test("repeated failed logins lock the account temporarily", async () => {
   // The whole suite shares one IP, so clear the request limiter first; this
   // test is about the per-account login guard, not the per-IP bucket.
   rateBuckets.clear();
   const phone = "9777000122";
   const created = await api("POST", "/api/auth/register", {
-    body: { name: "Lock Test", phone, password: "correct-horse-1" },
+    body: { name: "Lock Test", phone, email: "lock@example.com", password: "correct-horse-1" },
   });
   assert.equal(created.status, 201);
 

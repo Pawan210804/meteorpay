@@ -158,6 +158,15 @@
           </div>
           <div class="form-error" id="phoneError"></div>
         </div>
+        ${reg ? `
+        <div class="field">
+          <label class="label">Email address</label>
+          <div class="input-wrap">
+            <span class="input-icon">${MP.icon("mail", 19)}</span>
+            <input id="regEmail" type="email" inputmode="email" placeholder="you@example.com" autocomplete="email" />
+          </div>
+          <div class="form-error" id="emailError"></div>
+        </div>` : ""}
         <div class="field">
           <label class="label">Password</label>
           <div class="input-wrap">

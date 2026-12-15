@@ -321,7 +321,7 @@ router.post("/users/:id/password", requireAuth, requireSuper, (req, res, next) =
 
 router.get("/password-resets", requireAuth, requireSuper, (req, res) => {
   const resets = all(
-    `SELECT r.id, r.created_at AS requestedAt, u.public_id AS userId, u.name, u.phone, u.status AS userStatus
+    `SELECT r.id, r.created_at AS requestedAt, u.public_id AS userId, u.name, u.phone, u.email, u.status AS userStatus
        FROM password_resets r JOIN users u ON u.id = r.user_id
       WHERE r.status = 'pending' ORDER BY r.id DESC LIMIT 100`
   );

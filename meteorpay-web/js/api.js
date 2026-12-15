@@ -144,6 +144,7 @@
       ? {
           name: payload.name,
           phone: payload.phone,
+          email: payload.email || "",
           password: payload.password,
           invite: payload.invite || "",
         }

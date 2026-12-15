@@ -74,8 +74,9 @@ async function main() {
 
   /* ---------------- register ---------------- */
   const phone = "9" + String(Date.now()).slice(-9);
+  const email = `e2e-${phone}@example.com`;
   const register = await call("POST", "/api/auth/register", {
-    body: { name: "E2E Customer", phone, password: "e2e-customer-pass" },
+    body: { name: "E2E Customer", phone, email, password: "e2e-customer-pass" },
   });
   check("customer can register", register.status === 201, `got ${register.status} ${register.text.slice(0, 120)}`);
   const userToken = register.body && register.body.token;
@@ -154,8 +155,14 @@ async function main() {
 
   /* ---------------- forgot password ---------------- */
   const newPass = "e2e-new-password-1";
-  const forgot = await call("POST", "/api/auth/forgot", { body: { phone, password: newPass } });
-  check("forgot password accepts a new password", forgot.status === 200 && forgot.body.ok === true, `got ${forgot.status}`);
+  const forgot = await call("POST", "/api/auth/forgot", {
+    body: { phone, email: "wrong@example.com", password: newPass },
+  });
+  check(
+    "forgot password with a wrong email queues for manual approval",
+    forgot.status === 200 && forgot.body.ok === true && forgot.body.approved === false,
+    `got ${forgot.status} ${forgot.text.slice(0, 120)}`
+  );
   const oldStill = await call("POST", "/api/auth/login", { body: { phone, password: "e2e-customer-pass" } });
   check("old password still works while the reset is pending", oldStill.status === 200, `got ${oldStill.status}`);
   const resetList = await call("GET", "/api/admin/password-resets", { token: adminToken });
@@ -167,6 +174,20 @@ async function main() {
   check("approving revokes the customer's old sessions", oldSession.status === 401, `got ${oldSession.status}`);
   const newLogin = await call("POST", "/api/auth/login", { body: { phone, password: newPass } });
   check("customer signs in with the new password", newLogin.status === 200 && !!newLogin.body.token, `got ${newLogin.status}`);
+
+  const autoPass = "e2e-auto-password-1";
+  const autoForgot = await call("POST", "/api/auth/forgot", {
+    body: { phone, email: email.toUpperCase(), password: autoPass },
+  });
+  check(
+    "matching registered email auto-approves the reset",
+    autoForgot.status === 200 && autoForgot.body.ok === true && autoForgot.body.approved === true,
+    `got ${autoForgot.status} ${autoForgot.text.slice(0, 120)}`
+  );
+  const revokedAuto = await call("GET", "/api/state", { token: newLogin.body && newLogin.body.token });
+  check("auto-approval revokes the previous session", revokedAuto.status === 401, `got ${revokedAuto.status}`);
+  const autoLogin = await call("POST", "/api/auth/login", { body: { phone, password: autoPass } });
+  check("customer signs in with the auto-reset password", autoLogin.status === 200, `got ${autoLogin.status}`);
 
   /* ---------------- backup ---------------- */
   const backup = await call("GET", "/__export", { headers: { "x-import-token": TOKEN } });
