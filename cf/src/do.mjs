@@ -15,11 +15,11 @@ import settings from "../../meteorpay-api/src/services/settings.js";
 import orders from "../../meteorpay-api/src/services/orders.js";
 
 import { handleApiRequest } from "./handler.mjs";
-import { importTables } from "./import-data.mjs";
+import { importTables, TABLE_ORDER } from "./import-data.mjs";
 import { createStaff, listStaff } from "./staff.mjs";
 
 // Bump when meteorpay-api/src/schema.sql changes so the DO re-runs migrate().
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 let app = null;
 function getApp() {
@@ -56,6 +56,7 @@ export class AppServer extends DurableObject {
     const url = new URL(request.url);
     if (url.pathname === "/__settle") return this.settle(request);
     if (url.pathname === "/__import") return this.importData(request);
+    if (url.pathname === "/__export") return this.exportData(request);
     if (url.pathname === "/__setup") return this.setup(request);
 
     return handleApiRequest(request, getApp());
@@ -134,5 +135,23 @@ export class AppServer extends DurableObject {
     const payload = await request.json();
     const rows = this.ctx.storage.transactionSync(() => importTables(this.ctx.storage.sql, payload));
     return Response.json({ ok: true, rows });
+  }
+
+  /* Backup: the same JSON shape scripts/dump.mjs produces, so the file can be
+   * restored with scripts/import.mjs into an empty deployment. */
+  async exportData(request) {
+    const token = this.env.IMPORT_TOKEN || "";
+    if (!token || request.headers.get("x-import-token") !== token) {
+      return new Response("Forbidden", { status: 403 });
+    }
+
+    const tables = {};
+    let rows = 0;
+    for (const table of TABLE_ORDER) {
+      const data = this.ctx.storage.sql.exec(`SELECT * FROM ${table}`).toArray();
+      tables[table] = data;
+      rows += data.length;
+    }
+    return Response.json({ exportedAt: new Date().toISOString(), rows, tables });
   }
 }

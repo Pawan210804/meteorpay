@@ -119,7 +119,12 @@ CREATE TABLE IF NOT EXISTS orders (
 );
 CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
-CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_utr ON orders(utr) WHERE utr IS NOT NULL;
+-- One live order per UTR. Rejected orders drop out of the index so a corrected
+-- resubmission with the same reference is allowed (guardUtr checks the same rule).
+-- The new index has a new name so this file stays cheap to re-run on every boot:
+-- the DROP succeeds once, the CREATE is a no-op after that.
+DROP INDEX IF EXISTS idx_orders_utr;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_utr_live ON orders(utr) WHERE utr IS NOT NULL AND status <> 'rejected';
 
 CREATE TABLE IF NOT EXISTS commissions (
   id           INTEGER PRIMARY KEY AUTOINCREMENT,

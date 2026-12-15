@@ -151,6 +151,16 @@ async function main() {
 
   const adminOrders = await call("GET", "/api/admin/orders?limit=50", { token: adminToken });
   check("admin order list renders", adminOrders.status === 200 && Array.isArray(adminOrders.body.orders), `got ${adminOrders.status}`);
+
+  /* ---------------- backup ---------------- */
+  const backup = await call("GET", "/__export", { headers: { "x-import-token": TOKEN } });
+  check(
+    "backup exports the same tables an import expects",
+    backup.status === 200 && backup.body && Array.isArray(backup.body.tables.users) && backup.body.tables.users.length >= 1,
+    `got ${backup.status} ${backup.text.slice(0, 120)}`
+  );
+  const noToken = await call("GET", "/__export", { headers: { "x-import-token": "wrong" } });
+  check("backup is closed without the token", noToken.status === 403, `got ${noToken.status}`);
 }
 
 main()

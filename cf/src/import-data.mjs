@@ -2,7 +2,7 @@
  * One-time data import. The payload is produced by scripts/dump.mjs from the
  * Node SQLite file; rows are only accepted while the remote database is empty.
  */
-const TABLE_ORDER = [
+export const TABLE_ORDER = [
   "users",
   "kyc_documents",
   "sessions",

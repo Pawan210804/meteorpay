@@ -241,6 +241,27 @@ test("buy orders apply tiered bonus rates (3% to 18%)", async () => {
   assert.equal(getBuyBonusPct(30000 * 100), 18);
 });
 
+test("a rejected order frees its UTR for a corrected resubmission", async () => {
+  const utr = "REUSEUTR0001";
+  const first = await api("POST", "/api/orders/buy", {
+    token: tokens.user,
+    body: { amount: 500, method: "upi", utr },
+  });
+  assert.equal(first.status, 201);
+
+  const rejected = await api("POST", `/api/admin/orders/${first.body.order.id}/reject`, {
+    token: await adminToken(),
+    body: { reason: "Wrong amount" },
+  });
+  assert.equal(rejected.status, 200);
+
+  const again = await api("POST", "/api/orders/buy", {
+    token: tokens.user,
+    body: { amount: 500, method: "upi", utr },
+  });
+  assert.equal(again.status, 201);
+});
+
 /* ---------------- sell ---------------- */
 
 test("sell locks RP and settles to USDT", async () => {
@@ -337,6 +358,17 @@ test("withdrawal requires a payout account, locks RP and waits for approval", as
   const after = (await api("GET", "/api/state", { token: tokens.user })).body.state.balances;
   assert.equal(Math.round(rpBefore - after.rp), 1000);
   assert.equal(Math.round(after.lockedRp), Math.round(lockedBefore));
+});
+
+test("a USDT withdrawal keeps the wallet address for the admin", async () => {
+  const address = "TXk9Q015108940yblaaaaaaaaaaaaaaaa";
+  const res = await api("POST", "/api/orders/withdraw", {
+    token: tokens.user,
+    body: { amount: 500, method: "usdt", address },
+  });
+  assert.equal(res.status, 201);
+  // The admin pays this by hand, so the approval screen reads meta.ref.
+  assert.equal(res.body.order.meta.ref, address);
 });
 
 test("withdrawals below the 500 rupee minimum are rejected", async () => {

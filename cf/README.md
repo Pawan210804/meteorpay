@@ -82,11 +82,18 @@ npm run deploy       # build + wrangler deploy
 npx wrangler tail    # live logs
 npm run dump         # Node SQLite -> .data/dump.json
 npm run import -- --url <worker-url> --token <IMPORT_TOKEN>
+npm run export -- --url <worker-url> --token <IMPORT_TOKEN>   # live backup -> .data/backup-<time>.json
 npm run e2e -- --url http://127.0.0.1:8787 --token <IMPORT_TOKEN>
 ```
 
 Secrets: `APP_SECRET`, `IMPORT_TOKEN`, `CRON_TOKEN` (`npx wrangler secret put NAME`).
 Non-secret settings live in `wrangler.jsonc` → `vars`.
+
+**Backups:** run `npm run export` on a schedule (or before any risky change). The
+JSON keeps every table and can be restored with `npm run import` into a fresh
+deployment, which is the only restore path — `/__import` refuses a non-empty
+database. Both endpoints use `IMPORT_TOKEN`, so deleting that secret after setup
+disables backup *and* restore; keep it and treat it as a password instead.
 
 ---
 

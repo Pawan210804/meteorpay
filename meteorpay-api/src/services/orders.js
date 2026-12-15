@@ -90,7 +90,12 @@ function guardVelocity(userId) {
 }
 
 function guardUtr(utr, userId) {
-  const existing = get("SELECT user_id, public_id FROM orders WHERE utr = ?", utr);
+  // A rejected order keeps its UTR for the audit trail but does not reserve it:
+  // the customer may resubmit the same reference after a correction.
+  const existing = get(
+    "SELECT user_id, public_id FROM orders WHERE utr = ? AND status <> 'rejected'",
+    utr
+  );
   if (existing) {
     throw errors.conflict(
       Number(existing.user_id) === Number(userId)
@@ -307,7 +312,9 @@ function createWithdraw(user, { amountRupees, method, cardId, address }) {
     if (kind === "usdt") {
       const addr = String(address || "").trim();
       if (addr.length < 20) throw errors.badRequest("Enter a valid TRC20 wallet address.");
-      payoutRef = "TRC20 wallet";
+      // The admin pays this one by hand, so the address must survive to the
+      // approval screen (payout_ref / meta.ref).
+      payoutRef = addr;
     } else {
       if (cardId) card = get("SELECT * FROM cards WHERE id = ? AND user_id = ?", cardId, user.id);
       if (!card) throw errors.badRequest("Add a payout account first.");
