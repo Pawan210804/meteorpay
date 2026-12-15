@@ -51,7 +51,7 @@ if (-not (Test-Path $ks)) {
 }
 $pw = (Get-Content $pwFile -Raw).Trim()
 & (Join-Path $bt "apksigner.bat") sign --ks $ks --ks-key-alias xpay `
-    --ks-pass "pass:$pw" --key-pass "pass:$pw" `
+    --ks-pass "pass:$pw" --key-pass "pass:$pw" --v4-signing-enabled false `
     --out (Join-Path $root "XPay.apk") (Join-Path $out "aligned.apk")
 
 Write-Host "[7/7] verifying"
