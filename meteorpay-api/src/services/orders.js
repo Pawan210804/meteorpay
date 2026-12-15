@@ -63,6 +63,26 @@ function safeJson(v) {
   }
 }
 
+function normalizeProof(proof) {
+  if (proof === undefined || proof === null || proof === "") return null;
+  const s = String(proof);
+  if (s.length > 2_000_000) throw errors.badRequest("Payment screenshot is too large. Choose a smaller image.");
+  if (!/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(s)) {
+    throw errors.badRequest("Upload a valid image screenshot.");
+  }
+  return s;
+}
+
+function saveProof(orderId, proof) {
+  if (!proof) return;
+  run(
+    "INSERT OR REPLACE INTO order_proofs (order_id, data_url, created_at) VALUES (?,?,?)",
+    orderId,
+    proof,
+    Date.now()
+  );
+}
+
 function getByPublicId(publicId) {
   return get("SELECT * FROM orders WHERE public_id = ?", String(publicId));
 }
@@ -147,8 +167,9 @@ function getBuyBonusPct(amountPaise) {
   return 0;
 }
 
-function createBuy(user, { amountRupees, method, utr, note, store }) {
+function createBuy(user, { amountRupees, method, utr, note, store, proof }) {
   assertActiveUser(user);
+  const proofUrl = normalizeProof(proof);
   const s = settings.load();
   const amount = money.toPaise(amountRupees);
 
@@ -180,6 +201,7 @@ function createBuy(user, { amountRupees, method, utr, note, store }) {
       note: note || null,
       meta: { method: store ? "Partner store" : method === "upi" ? "UPI" : "Bank", ref: utrValue, bonus: bonus / 100, bonusPct, store: !!store },
     });
+    saveProof(order.id, proofUrl);
 
     notifications.push(
       user.id,
@@ -250,8 +272,9 @@ function createSell(user, { amountRupees, cardId }) {
   });
 }
 
-function createRecharge(user, { amountUsdt, network, txHash }) {
+function createRecharge(user, { amountUsdt, network, txHash, proof }) {
   assertActiveUser(user);
+  const proofUrl = normalizeProof(proof);
   const s = settings.load();
   const amount = money.toMicro(amountUsdt);
   if (amount < s.min_recharge) throw errors.badRequest(`Minimum deposit is ${s.min_recharge / 1e6} USDT.`);
@@ -277,6 +300,7 @@ function createRecharge(user, { amountUsdt, network, txHash }) {
       utr: txHash ? String(txHash).replace(/\s/g, "") : null,
       meta: { network: net, ref: txHash ? String(txHash).slice(0, 10) + "…" : "—", bonusRp: bonusRp / 100, bonusRpMinor: bonusRp },
     });
+    saveProof(order.id, proofUrl);
     notifications.push(user.id, "Deposit processing", `${money.fmtUsdt(amount)} USDT deposit on ${net} is awaiting admin approval. Any eligible RP bonus will be credited only after approval.`, "pending");
     return order;
   });
@@ -533,7 +557,7 @@ function listForUser(userId, { type, status, limit = 50 } = {}) {
 }
 
 function adminWhere({ type, status, search } = {}) {
-  let sql = " FROM orders o JOIN users u ON u.id = o.user_id WHERE 1=1";
+  let sql = " FROM orders o JOIN users u ON u.id = o.user_id LEFT JOIN order_proofs p ON p.order_id = o.id WHERE 1=1";
   const params = [];
   if (type) {
     sql += " AND o.type = ?";
@@ -554,7 +578,8 @@ function adminWhere({ type, status, search } = {}) {
 function listAdmin({ type, status, search, limit = 100, offset = 0 } = {}) {
   const { sql, params } = adminWhere({ type, status, search });
   return all(
-    `SELECT o.*, u.name AS user_name, u.phone AS user_phone${sql}
+    `SELECT o.*, u.name AS user_name, u.phone AS user_phone,
+            CASE WHEN p.order_id IS NOT NULL THEN 1 ELSE 0 END AS has_proof${sql}
       ORDER BY o.created_at DESC, o.id DESC LIMIT ? OFFSET ?`,
     ...params,
     Math.min(Math.max(Number(limit) || 100, 1), 500),

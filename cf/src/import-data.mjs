@@ -12,6 +12,7 @@ export const TABLE_ORDER = [
   "journals",
   "postings",
   "orders",
+  "order_proofs",
   "commissions",
   "cards",
   "notifications",

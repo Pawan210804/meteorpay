@@ -60,6 +60,7 @@ router.post("/buy", idempotent((req, res, next) => {
       method: body.method === "bank" ? "bank" : "upi",
       utr: body.utr,
       note: body.note,
+      proof: body.proof,
     });
     respond(res, order);
   } catch (err) {
@@ -96,6 +97,7 @@ router.post("/recharge", idempotent((req, res, next) => {
       amountUsdt: amount,
       network: body.network,
       txHash: body.txHash,
+      proof: body.proof,
     });
     respond(res, order);
   } catch (err) {

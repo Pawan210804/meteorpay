@@ -85,10 +85,22 @@ async function main() {
 
   /* ---------------- buy + approval ---------------- */
   const before = rp(register.body.state);
-  const buy = await call("POST", "/api/orders/buy", { token: userToken, body: { amount: 5000, utr: "E2E" + Date.now() } });
+  const proofPng =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+  const buy = await call("POST", "/api/orders/buy", {
+    token: userToken,
+    body: { amount: 5000, utr: "E2E" + Date.now(), proof: proofPng },
+  });
   check("buy order accepted", buy.status === 201, `got ${buy.status} ${buy.text.slice(0, 160)}`);
   const buyId = buy.body && buy.body.order && buy.body.order.id;
   check("buy waits for approval", buy.body && buy.body.order && buy.body.order.status === "pending", buy.body && buy.body.order && buy.body.order.status);
+
+  const buyDetail = await call("GET", `/api/admin/orders/${buyId}`, { token: adminToken });
+  check(
+    "admin can see the payment screenshot",
+    buyDetail.status === 200 && buyDetail.body.order.proofUrl === proofPng,
+    `got ${buyDetail.status}`
+  );
 
   const buyApprove = await call("POST", `/api/admin/orders/${buyId}/approve`, { token: adminToken });
   check("admin can approve the buy", buyApprove.status === 200, `got ${buyApprove.status} ${buyApprove.text.slice(0, 160)}`);
@@ -152,6 +164,8 @@ async function main() {
 
   const adminOrders = await call("GET", "/api/admin/orders?limit=50", { token: adminToken });
   check("admin order list renders", adminOrders.status === 200 && Array.isArray(adminOrders.body.orders), `got ${adminOrders.status}`);
+  const listedBuy = adminOrders.body && adminOrders.body.orders && adminOrders.body.orders.find((o) => o.public_id === buyId);
+  check("admin order list flags the screenshot", !!listedBuy && Number(listedBuy.has_proof) === 1, JSON.stringify(listedBuy && listedBuy.has_proof));
 
   /* ---------------- forgot password ---------------- */
   const newPass = "e2e-new-password-1";

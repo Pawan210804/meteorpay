@@ -198,16 +198,40 @@ test("phone numbers that start with 91 or carry a country code are handled", asy
 
 test("buy order credits RP with the bonus after settlement", async () => {
   const before = (await api("GET", "/api/state", { token: tokens.user })).body.state.balances.rp;
+  const proofPng =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+  const badProof = await api("POST", "/api/orders/buy", {
+    token: tokens.user,
+    body: { amount: 2000, method: "upi", utr: "PROOFBAD001", proof: "javascript:alert(1)" },
+  });
+  assert.equal(badProof.status, 400);
 
   const created = await api("POST", "/api/orders/buy", {
     token: tokens.user,
     headers: { "Idempotency-Key": "buy-test-1" },
-    body: { amount: 2000, method: "upi", utr: "TESTUTR0001" },
+    body: { amount: 2000, method: "upi", utr: "TESTUTR0001", proof: proofPng },
   });
   assert.equal(created.status, 201);
   const order = created.body.order;
   assert.equal(order.status, "pending");
   assert.equal(order.amount, 2000);
+  // Screenshot bytes stay out of the customer payload and app state.
+  assert.equal(order.proofUrl, undefined);
+  assert.equal(JSON.stringify(created.body.state).includes(proofPng), false);
+
+  const adminLoginEarly = await api("POST", "/api/admin/login", {
+    body: { phone: "9000000001", password: "Test-Admin-2026!" },
+  });
+  const list = await api("GET", "/api/admin/orders?q=" + encodeURIComponent(order.id), {
+    token: adminLoginEarly.body.token,
+  });
+  const listed = list.body.orders.find((o) => o.public_id === order.id);
+  assert.equal(Number(listed.has_proof), 1);
+  assert.equal(listed.proofUrl, undefined);
+  const detail = await api("GET", "/api/admin/orders/" + order.id, { token: adminLoginEarly.body.token });
+  assert.equal(detail.status, 200);
+  assert.equal(detail.body.order.proofUrl, proofPng);
 
   // idempotent replay returns the same order, not a second one
   const replay = await api("POST", "/api/orders/buy", {
@@ -312,12 +336,16 @@ test("sell above balance is rejected", async () => {
 
 test("USDT recharge waits for admin approval, then credits the wallet and RP bonus", async () => {
   const before = (await api("GET", "/api/state", { token: tokens.user })).body.state.balances;
+  const proofPng =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
   const res = await api("POST", "/api/orders/recharge", {
     token: tokens.user,
-    body: { amount: 100, network: "TRC20", txHash: "abc123def456" },
+    body: { amount: 100, network: "TRC20", txHash: "abc123def456", proof: proofPng },
   });
   assert.equal(res.status, 201);
   assert.equal(res.body.order.status, "pending");
+  const rechargeDetail = await api("GET", "/api/admin/orders/" + res.body.order.id, { token: await adminToken() });
+  assert.equal(rechargeDetail.body.order.proofUrl, proofPng);
 
   // Deposits are manual: the auto-settle worker must leave them alone.
   await new Promise((r) => setTimeout(r, 1500));

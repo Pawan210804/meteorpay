@@ -600,7 +600,9 @@
                     ? "fee ₹" + inr(o.fee) + "<br><span class='small muted'>net ₹" + inr(o.net) + "</span>"
                     : "—"
                 }</td>
-                <td class="mono small">${esc(o.utr || meta.ref || "—")}</td>
+                <td class="mono small">${esc(o.utr || meta.ref || "—")}${
+                  o.has_proof ? `<div class="small muted">Screenshot attached</div>` : ""
+                }</td>
                 <td>${badge(o.status)}</td>
                 <td class="nowrap muted small">${dt(o.created_at)}</td>
                 <td class="right nowrap">
@@ -608,8 +610,9 @@
                     pending
                       ? `<button class="btn sm green" data-act="approve" data-id="${esc(o.public_id)}">Approve</button>
                          <button class="btn sm red" data-act="reject" data-id="${esc(o.public_id)}">Reject</button>`
-                      : `<button class="btn sm" data-act="order-info" data-id="${esc(o.public_id)}">Details</button>`
+                      : ""
                   }
+                  <button class="btn sm" data-act="order-info" data-id="${esc(o.public_id)}">Details</button>
                 </td>
               </tr>`;
                     })
@@ -1878,6 +1881,13 @@
       const id = el.dataset.id;
       const o = ((S.data.orders && S.data.orders.orders) || []).find((x) => x.public_id === id);
       const meta = (o && o.meta) || {};
+      let proofUrl = null;
+      if (o && o.has_proof) {
+        try {
+          const r = await api("/orders/" + encodeURIComponent(id));
+          proofUrl = r.order && r.order.proofUrl;
+        } catch (err) {}
+      }
       const rows = [];
       if (o) {
         rows.push(["Customer", `${o.user_name} \u00b7 ${o.user_phone}`]);
@@ -1906,6 +1916,12 @@
             : "This posts the ledger entries and credits the customer. It cannot be undone from here."
         }</div>
         ${rows.map(([k, v]) => `<div class="kv"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join("")}
+        ${
+          proofUrl
+            ? `<div style="margin-top:12px"><div class="small muted" style="margin-bottom:6px">Payment screenshot</div>
+                 <a href="${esc(proofUrl)}" target="_blank" rel="noopener"><img src="${esc(proofUrl)}" alt="Payment screenshot" style="max-width:100%;border-radius:12px;border:1px solid var(--line)" /></a></div>`
+            : ""
+        }
         <div class="row end">
           <button class="btn" data-act="modal-close">Cancel</button>
           <button class="btn primary" data-act="do-approve" data-id="${esc(id)}">Approve &amp; settle</button>
@@ -1982,6 +1998,12 @@
             <div class="kv"><span class="k">Reviewed by</span><span class="v mono">${esc(o.reviewed_by || "—")}</span></div>
             ${metaRows}
           </div>
+          ${
+            o.proofUrl
+              ? `<div style="margin-top:12px"><div class="small muted" style="margin-bottom:6px">Payment screenshot</div>
+                   <a href="${esc(o.proofUrl)}" target="_blank" rel="noopener"><img src="${esc(o.proofUrl)}" alt="Payment screenshot" style="max-width:100%;border-radius:12px;border:1px solid var(--line)" /></a></div>`
+              : `<div class="small muted" style="margin-top:12px">No payment screenshot uploaded.</div>`
+          }
           <div class="row end mt16"><button class="btn" data-act="modal-close">Close</button></div>`);
       } catch (err) {
         toast(err.message, true);

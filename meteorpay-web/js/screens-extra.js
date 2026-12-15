@@ -13,6 +13,7 @@
 
   /* ---------- recharge ---------- */
   MP.screens.recharge = function () {
+    delete MP.ui.uploads.recharge;
     const net = MP.ui.network || "TRC20";
     const info = NETWORKS[net];
     const history = S.transactions.filter((t) => t.type === "recharge").slice(0, 3);
@@ -61,11 +62,11 @@
           </div>
           <div class="bonus-tiers-card mt10"><b>Recharge bonuses</b><div class="tiny muted mt4">100 USDT: +₹500 RP · 300 USDT: +₹2,000 RP · 500 USDT: +₹5,000 RP</div></div>
           <div class="amount-eq" id="rechargeEq">You will receive USDT after admin approval</div>
-          <label class="label mt12">Payment proof (optional)</label>
+          <label class="label mt12">Payment screenshot</label>
           <label class="upload-box" id="rechargeUpload">
             <input type="file" accept="image/*" data-upload="recharge" />
             <span class="u-icon">${MP.icon("image", 19)}</span>
-            <span class="u-text">Tap to upload transaction screenshot</span>
+            <span class="u-text">Tap to upload payment screenshot</span>
           </label>
           <button class="btn btn-primary btn-block mt16" data-action="recharge-submit">Submit deposit</button>
           <div class="form-error center" id="rechargeError"></div>

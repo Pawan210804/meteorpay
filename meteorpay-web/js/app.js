@@ -541,6 +541,7 @@
     const selectedApp = MP.ui.selectedUpiApp || "phonepe";
     const selectedAppObj = UPI_APPS.find((a) => a.id === selectedApp) || UPI_APPS[0];
     const upiUri = MP.getUpiUrl(selectedApp, amount);
+    delete MP.ui.uploads.pay;
 
     openSheet(sheetWrap({
       title: "Complete payment",
@@ -579,7 +580,7 @@
         <label class="upload-box" style="min-height:84px" id="payUpload">
           <input type="file" accept="image/*" data-upload="pay" />
           <span class="u-icon">${MP.icon("image", 18)}</span>
-          <span class="u-text">Upload screenshot (optional)</span>
+          <span class="u-text">Tap to upload payment screenshot</span>
         </label>
         <button class="btn btn-primary btn-block mt16" data-action="confirm-buy">I have paid ₹${MP.fmt(amount, 0)}</button>
         <div class="tiny muted center mt8">Secured by X Pay · never share your OTP</div>
@@ -587,11 +588,53 @@
     }));
   }
 
-  function confirmBuy() {
+  function proofDataUrl(file) {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onerror = () => resolve(null);
+      reader.onload = () => {
+        const raw = String(reader.result || "");
+        const img = new Image();
+        img.onerror = () => resolve(raw.length <= 2000000 ? raw : null);
+        img.onload = () => {
+          try {
+            const scale = Math.min(1, 1400 / Math.max(img.width, img.height));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#fff";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            let out = canvas.toDataURL("image/jpeg", 0.75);
+            if (out.length > 2000000) out = canvas.toDataURL("image/jpeg", 0.55);
+            resolve(out.length <= 2000000 ? out : null);
+          } catch (e) {
+            resolve(raw.length <= 2000000 ? raw : null);
+          }
+        };
+        img.src = raw;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function confirmBuy() {
     const utr = ($("#payUtr") || {}).value || "";
     const err = $("#payError");
+    if (err) err.textContent = "";
+    const file = MP.ui.uploads.pay;
+    if (!file) {
+      if (err) err.textContent = "Please upload the payment screenshot.";
+      return;
+    }
     if (!/^[A-Za-z0-9]{8,16}$/.test(utr.trim())) {
       if (err) err.textContent = "Enter the 8–16 character UTR / reference number.";
+      return;
+    }
+    const proof = await proofDataUrl(file);
+    if (!proof) {
+      if (err) err.textContent = "Could not read that screenshot. Choose a different image.";
       return;
     }
     const amount = MP.ui.pendingAmount;
@@ -600,10 +643,11 @@
     MP.api("/orders/buy", {
       method: "POST",
       idempotencyKey: `buy-${MP.ui.pendingAmount}-${utr.trim().toUpperCase()}`,
-      body: { amount, method, utr: utr.trim() },
+      body: { amount, method, utr: utr.trim(), proof },
     })
       .then((r) => {
         MP.hydrate(r.state);
+        delete MP.ui.uploads.pay;
         closeSheet();
         showBuySuccess(r.order, amount, Number((r.order.meta && r.order.meta.bonus) || 0));
       })
@@ -691,16 +735,21 @@
   }
 
   /* ---------------- recharge flow ---------------- */
-  function rechargeSubmit() {
+  async function rechargeSubmit() {
     const amount = Number(($("#rechargeAmount") || {}).value || 0);
     const err = $("#rechargeError");
     if (err) err.textContent = "";
     if (!amount || amount < 10) { if (err) err.textContent = "Minimum deposit is 10 USDT."; return; }
+    const file = MP.ui.uploads.recharge;
+    if (!file) { if (err) err.textContent = "Please upload the payment screenshot."; return; }
+    const proof = await proofDataUrl(file);
+    if (!proof) { if (err) err.textContent = "Could not read that screenshot. Choose a different image."; return; }
     const net = MP.ui.network;
 
-    MP.api("/orders/recharge", { method: "POST", body: { amount, network: net } })
+    MP.api("/orders/recharge", { method: "POST", body: { amount, network: net, proof } })
       .then((r) => {
         MP.hydrate(r.state);
+        delete MP.ui.uploads.recharge;
         showRechargeSuccess(r.order, amount, net);
       })
       .catch((e) => {

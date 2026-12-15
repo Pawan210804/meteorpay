@@ -125,7 +125,8 @@ router.get("/orders/:id", requireAuth, requireAdmin, (req, res, next) => {
     const id = String(req.params.id);
     const row = orders.listAdmin({ search: id, limit: 20 }).find((o) => o.public_id === id);
     if (!row) throw errors.notFound("Order not found.");
-    res.json({ order: { ...row, meta: orders.safeJson(row.meta) } });
+    const proof = get("SELECT data_url FROM order_proofs WHERE order_id = ?", row.id);
+    res.json({ order: { ...row, meta: orders.safeJson(row.meta), proofUrl: proof ? proof.data_url : null } });
   } catch (err) {
     next(err);
   }

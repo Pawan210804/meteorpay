@@ -139,6 +139,14 @@ CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
 DROP INDEX IF EXISTS idx_orders_utr;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_utr_live ON orders(utr) WHERE utr IS NOT NULL AND status <> 'rejected';
 
+-- Payment screenshots live here, outside `orders`, so order lists and app
+-- snapshots stay small. Only the admin order-detail endpoint reads data_url.
+CREATE TABLE IF NOT EXISTS order_proofs (
+  order_id   INTEGER PRIMARY KEY REFERENCES orders(id),
+  data_url   TEXT    NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS commissions (
   id           INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id      INTEGER NOT NULL REFERENCES users(id),   -- earner

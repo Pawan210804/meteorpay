@@ -19,7 +19,7 @@ import { importTables, TABLE_ORDER } from "./import-data.mjs";
 import { createStaff, listStaff } from "./staff.mjs";
 
 // Bump when meteorpay-api/src/schema.sql changes so the DO re-runs migrate().
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 let app = null;
 function getApp() {
