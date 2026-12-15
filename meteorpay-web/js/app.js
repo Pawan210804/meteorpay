@@ -35,8 +35,6 @@
     selectedUpiApp: "phonepe",
   };
 
-  const LIGHT_STATUS = ["splash", "home", "mine", "ranking", "award"];
-
   /* ---------------- toast ---------------- */
   let toastTimer = null;
   MP.toast = function (msg) {
@@ -113,17 +111,7 @@
     `);
   }
 
-  /* ---------------- status bar ---------------- */
-  function updateClock() {
-    const t = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
-    const el = $("#statusTime");
-    if (el) el.textContent = t;
-  }
-
   /* ---------------- routing ---------------- */
-  function setStatus(route) {
-    phoneEl.dataset.status = LIGHT_STATUS.includes(route) ? "light" : "dark";
-  }
 
   function renderNav(route) {
     if (S.loggedIn && MP.isRoot(route)) {
@@ -136,7 +124,6 @@
   }
 
   function afterRender(route, keepScroll) {
-    setStatus(route);
     renderNav(route);
     screenEl.classList.toggle("no-scroll", route === "support");
     if (!keepScroll) screenEl.scrollTop = 0;
@@ -1270,8 +1257,6 @@
 
   /* ---------------- boot ---------------- */
   function boot() {
-    updateClock();
-    setInterval(updateClock, 15000);
     if (!S.seenOnboarding) {
       MP.ui.stack = [];
       MP.go("splash");
@@ -1289,8 +1274,6 @@
   }
 
   function bootRemote() {
-    updateClock();
-    setInterval(updateClock, 15000);
     if (MP.token && S.loggedIn) {
       MP.ui.stack = ["home"];
       MP.go("home");
