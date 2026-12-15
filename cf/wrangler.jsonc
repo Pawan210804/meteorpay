@@ -1,0 +1,43 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "meteorpay-api",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none"
+  },
+
+  "durable_objects": {
+    "bindings": [{ "name": "APP", "class_name": "AppServer" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AppServer"] }],
+
+  "alias": {
+    "express": "./src/express.js",
+    "node:sqlite": "./src/sqlite.js",
+    "node:fs": "./src/fs.js"
+  },
+  "define": {
+    "__dirname": "\"/cf\"",
+    "__filename": "\"/cf/worker.js\""
+  },
+
+  "vars": {
+    "NODE_ENV": "production",
+    "BOOTSTRAP_ON_BOOT": "1",
+    "AUTO_SETTLE_SECONDS": "0",
+    "RATE_USDT_PAISE": "12000",
+    "LOG_REQUESTS": "0",
+    "DB_FILE": "/data/meteorpay.db",
+    "FRONTEND_DIR": "/web"
+  },
+
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "observability": { "enabled": true }
+}

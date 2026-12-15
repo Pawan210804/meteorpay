@@ -1,0 +1,17 @@
+{
+  "name": "meteorpay-cf",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cloudflare Workers deployment of the X Pay API (same routes and logic as meteorpay-api, Durable Objects SQLite storage).",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "npm run build && wrangler dev",
+    "deploy": "npm run build && wrangler deploy",
+    "dump": "node scripts/dump.mjs",
+    "import": "node scripts/import.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "wrangler": "^4.0.0"
+  }
+}

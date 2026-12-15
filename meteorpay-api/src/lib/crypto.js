@@ -35,9 +35,15 @@ function verifyPassword(password, stored) {
 // A real hash of a throwaway value. Verifying against it when the account does
 // not exist keeps a failed login's response time close to a real one, so the
 // API does not reveal which phone numbers are registered.
-const DUMMY_HASH = hashPassword("meteorpay-dummy-password-" + crypto.randomBytes(8).toString("hex"));
+//
+// Built on first use rather than at import time: Workers forbid randomness in
+// global scope, and the value is only ever needed while handling a login.
+let dummyHash = null;
 function burnPasswordCheck(password) {
-  verifyPassword(String(password || ""), DUMMY_HASH);
+  if (dummyHash === null) {
+    dummyHash = hashPassword("meteorpay-dummy-password-" + crypto.randomBytes(8).toString("hex"));
+  }
+  verifyPassword(String(password || ""), dummyHash);
 }
 
 /* ---------------- stateless tokens (JWT-shaped) ---------------- */

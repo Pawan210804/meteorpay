@@ -4,24 +4,44 @@ const path = require("node:path");
 const { DatabaseSync } = require("node:sqlite");
 const config = require("./config");
 
-fs.mkdirSync(path.dirname(config.dbFile), { recursive: true });
+/* The connection is opened on first use rather than at import time. That lets
+ * non-Node runtimes (the Cloudflare Worker build in /cf) supply their own
+ * driver through the shims and still load this module unchanged. */
+let conn = null;
+function connect() {
+  if (conn) return conn;
+  fs.mkdirSync(path.dirname(config.dbFile), { recursive: true });
+  const database = new DatabaseSync(config.dbFile);
 
-const db = new DatabaseSync(config.dbFile);
-
-db.exec("PRAGMA foreign_keys = ON;");
-db.exec("PRAGMA busy_timeout = 5000;");
-try {
-  db.exec("PRAGMA journal_mode = WAL;");
-} catch {
-  /* WAL not available on some filesystems — fine */
+  database.exec("PRAGMA foreign_keys = ON;");
+  database.exec("PRAGMA busy_timeout = 5000;");
+  try {
+    database.exec("PRAGMA journal_mode = WAL;");
+  } catch {
+    /* WAL not available on some filesystems — fine */
+  }
+  conn = database;
+  return conn;
 }
+
+/** Same interface as the DatabaseSync instance, connected lazily. */
+const db = new Proxy(
+  {},
+  {
+    get(_target, key) {
+      const c = connect();
+      const value = c[key];
+      return typeof value === "function" ? value.bind(c) : value;
+    },
+  }
+);
 
 /* ---------------- tiny query helpers ---------------- */
 const cache = new Map();
 function prep(sql) {
   let stmt = cache.get(sql);
   if (!stmt) {
-    stmt = db.prepare(sql);
+    stmt = connect().prepare(sql);
     cache.set(sql, stmt);
   }
   return stmt;
@@ -38,12 +58,24 @@ function all(sql, ...params) {
   return prep(sql).all(...params);
 }
 function exec(sql) {
-  db.exec(sql);
+  connect().exec(sql);
 }
 
 let depth = 0;
 /** Run fn inside a transaction. Nested calls join the outer transaction. */
 function tx(fn) {
+  // Runtimes whose SQL engine manages transactions itself (Cloudflare Durable
+  // Objects) install this hook; the callback and nesting rules are identical.
+  if (globalThis.__MP_TX__) {
+    if (depth > 0) return fn();
+    depth++;
+    try {
+      return globalThis.__MP_TX__(fn);
+    } finally {
+      depth--;
+    }
+  }
+
   if (depth > 0) return fn();
   depth++;
   exec("BEGIN IMMEDIATE");
@@ -81,4 +113,4 @@ function migrate() {
   exec("DROP TABLE IF EXISTS leaderboard_seed");
 }
 
-module.exports = { db, run, get, all, exec, tx, migrate, prep };
+module.exports = { db, run, get, all, exec, tx, migrate, prep, connect };

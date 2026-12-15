@@ -1,0 +1,8 @@
+node_modules/
+.wrangler/
+dist/
+public/
+.dev.vars
+.data/
+src/generated-schema.js
+*.log
