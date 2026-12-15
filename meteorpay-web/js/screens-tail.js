@@ -237,7 +237,7 @@
             <button class="list-row" data-nav="terms"><span class="li-icon">${MP.icon("list", 17)}</span><span class="grow"><span class="li-title" style="display:block">Terms &amp; conditions</span></span><span class="chev">${MP.icon("chevron", 17)}</span></button>
             <button class="list-row" data-nav="privacy"><span class="li-icon gray">${MP.icon("lock", 17)}</span><span class="grow"><span class="li-title" style="display:block">Privacy policy</span></span><span class="chev">${MP.icon("chevron", 17)}</span></button>
             <button class="list-row" data-nav="support"><span class="li-icon green">${MP.icon("headset", 17)}</span><span class="grow"><span class="li-title" style="display:block">Contact support</span></span><span class="chev">${MP.icon("chevron", 17)}</span></button>
-            <button class="list-row" data-action="toast" data-msg="You're on the latest version"><span class="li-icon gold">${MP.icon("refresh", 17)}</span><span class="grow"><span class="li-title" style="display:block">Check for updates</span></span><span class="chev">${MP.icon("chevron", 17)}</span></button>
+            <button class="list-row" data-action="check-update"><span class="li-icon gold">${MP.icon("refresh", 17)}</span><span class="grow"><span class="li-title" style="display:block">Check for updates</span></span><span class="chev">${MP.icon("chevron", 17)}</span></button>
           </div>
         </div>
 

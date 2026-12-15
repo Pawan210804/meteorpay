@@ -1147,6 +1147,7 @@
 
     switch (action) {
       case "toast": MP.toast(actionEl.dataset.msg || "Done"); break;
+      case "check-update": checkForUpdate(true); break;
       case "ob-next": {
         if (MP.ui.obStep >= 2) {
           S.seenOnboarding = true; MP.save(); MP.ui.stack = []; MP.go("login");
@@ -1384,6 +1385,39 @@
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") { closeSheet(); closeModal(); const v = $("#viewer"); if (v) v.classList.remove("open"); }
   });
+
+  /* ---------------- auto update ---------------- */
+  let buildVersion = null;
+  function checkForUpdate(manual) {
+    fetch("/version.json?t=" + Date.now(), { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const ver = d && d.version;
+        if (!ver) {
+          if (manual) MP.toast("Couldn't check for updates. Try again.");
+          return;
+        }
+        if (!buildVersion) buildVersion = ver;
+        if (ver !== buildVersion) {
+          buildVersion = ver;
+          if (manual) MP.toast("Updating to the latest version…");
+          const u = new URL(location.href);
+          u.searchParams.set("_u", Date.now());
+          location.replace(u.toString());
+          return;
+        }
+        if (manual) MP.toast("You're on the latest version");
+      })
+      .catch(() => {
+        if (manual) MP.toast("Couldn't check for updates. Check your connection.");
+      });
+  }
+  checkForUpdate(false);
+  setInterval(() => checkForUpdate(false), 60000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) checkForUpdate(false);
+  });
+  window.addEventListener("focus", () => checkForUpdate(false));
 
   /* ---------------- boot ---------------- */
   function boot() {
