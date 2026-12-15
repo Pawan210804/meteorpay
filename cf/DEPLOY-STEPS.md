@@ -81,13 +81,15 @@ npx wrangler secret put APP_SECRET
 
 Paste the value, press Enter.
 
-Do the same twice more, pasting the **same** generated value each time (or run
-the generator again for each one — either is fine):
+Do the same twice more, running the generator again for each one so all three
+values are different:
 
 ```powershell
 npx wrangler secret put IMPORT_TOKEN
 npx wrangler secret put CRON_TOKEN
 ```
+
+Keep the `IMPORT_TOKEN` value somewhere safe — Step 5 and Step 7 need it.
 
 | Secret | What it is for |
 | --- | --- |
@@ -135,7 +137,7 @@ You want `"ok":true`.
 
 ## Step 5 — Copy your real data across (only the first time)
 
-This moves your 7 users, their balances, orders and settings from the old
+This moves your 8 users, their balances, orders and settings from the old
 database into Cloudflare. **The import only runs on an empty database**, so a
 mistake cannot duplicate money.
 
@@ -278,7 +280,7 @@ own tests, so you can always move back.
 ```powershell
 npm run deploy        # publish changes
 npx wrangler tail     # live logs
-npm run e2e           # 21-check black-box test (local or a throwaway deploy only)
+npm run e2e           # 23-check black-box test (local or a throwaway deploy only)
 node scripts\dump.mjs # snapshot the local Node database
 ```
 
