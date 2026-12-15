@@ -92,7 +92,7 @@ npx wrangler secret put CRON_TOKEN
 | Secret | What it is for |
 | --- | --- |
 | `APP_SECRET` | Signs customer and admin login tokens. Changing it later signs everyone out (balances are untouched). |
-| `IMPORT_TOKEN` | One-time key to move your existing data and create the first admin. You can delete it afterwards (Step 7). |
+| `IMPORT_TOKEN` | Key for moving your existing data in, creating the first admin and taking backups. Keep it, but rotate it after setup (Step 7). |
 | `CRON_TOKEN` | Lets Cloudflare's timer call the settlement job. |
 
 *What this does:* Cloudflare encrypts these and hands them to the app when it
@@ -183,20 +183,29 @@ again — it updates the account and signs out any old admin sessions.
 
 ---
 
-## Step 7 — Close the setup back door
+## Step 7 — Rotate the setup key
 
-Once your data and admin account exist, remove the one-time key:
+The same key guards three things: `/__setup` (create staff), `/__import` (move
+data in) and `/__export` (backup). Do not delete it — without it you cannot take
+a backup. Replace it with a fresh value instead, so the one you pasted into a
+terminal earlier stops working:
 
 ```powershell
-npx wrangler secret delete IMPORT_TOKEN
+npx wrangler secret put IMPORT_TOKEN
 ```
 
-*What this does:* the import and create-admin endpoints answer `Forbidden`
-from then on. Nobody can add data or staff without you running a deploy with the
-key set again.
+Paste a new long random string (40+ characters or a password-manager value).
+Then take the first backup and keep it somewhere safe:
 
-Verify the app still works normally (data import and admin creation are the only
-things that stop):
+```powershell
+node scripts\export.mjs --url https://meteorpay-api.xpay.workers.dev --token YOUR_NEW_TOKEN
+```
+
+*What this does:* the old key stops working; the new one still lets you back up
+(`npm run export`) and restore (`npm run import` into a fresh deployment). The
+file lands in `cf\.data\backup-<time>.json` — copy it off this machine.
+
+Verify the app still works normally:
 
 ```powershell
 curl.exe https://meteorpay-api.xpay.workers.dev/api/health
@@ -236,7 +245,7 @@ two will drift apart.
 | Error **1101** | The code threw before answering | Same: `npx wrangler tail` shows the exact error |
 | Error **1102** | CPU limit (should not happen: a Durable Object gets 30 s per request) | Send me the URL you hit |
 | `409 database is not empty` on import | Data already imported | Nothing to do — that is the guard working |
-| `403 Forbidden` on `/__import` or `/__setup` | You deleted `IMPORT_TOKEN` (Step 7) | Only re-add it if you truly need to import again |
+| `403 Forbidden` on `/__import`, `/__setup` or `/__export` | Wrong or rotated `IMPORT_TOKEN` (Step 7) | Use the current key; re-set it with `npx wrangler secret put IMPORT_TOKEN` |
 | Admin page loads but login fails | Wrong phone/password, or an older copy of the admin panel is cached | Hard-refresh (`Ctrl` + `F5`) |
 | Old data missing | Import never ran, or ran against the wrong URL | `npm run dump`, then import again to the right URL |
 
