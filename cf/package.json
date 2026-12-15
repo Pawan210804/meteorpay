@@ -11,7 +11,8 @@
     "import": "node scripts/import.mjs",
     "export": "node scripts/export.mjs",
     "setup-admin": "node scripts/setup-admin.mjs",
-    "e2e": "node scripts/e2e.mjs"
+    "e2e": "node scripts/e2e.mjs",
+    "ui-smoke": "node scripts/ui-smoke.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.25.0",

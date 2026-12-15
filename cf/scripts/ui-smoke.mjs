@@ -1,0 +1,364 @@
+/**
+ * UI smoke test: drives the real app in headless Edge over the DevTools
+ * protocol and fails on any JavaScript error or blank screen.
+ *
+ * Runs against a throwaway local Worker, never production. It does not spend
+ * money or approve orders; it renders every screen and opens the main sheets.
+ *
+ *   node scripts/ui-smoke.mjs --url http://127.0.0.1:8796
+ *
+ * Requires Edge/Chrome; it is launched automatically.
+ */
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const args = process.argv.slice(2);
+const arg = (name, fallback) => {
+  const i = args.indexOf("--" + name);
+  return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
+};
+
+const base = arg("url", "http://127.0.0.1:8796").replace(/\/$/, "");
+const edge =
+  arg("edge", "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe");
+const port = Number(arg("port", "9333"));
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+let failures = 0;
+
+function check(name, ok, detail) {
+  results.push({ name, ok, detail });
+  if (!ok) failures += 1;
+}
+
+/* ---------------- DevTools client ---------------- */
+
+class CDP {
+  constructor(ws) {
+    this.ws = ws;
+    this.id = 0;
+    this.waiting = new Map();
+    this.listeners = [];
+    ws.addEventListener("message", (e) => {
+      const msg = JSON.parse(e.data);
+      if (msg.id && this.waiting.has(msg.id)) {
+        const { resolve, reject } = this.waiting.get(msg.id);
+        this.waiting.delete(msg.id);
+        if (msg.error) reject(new Error(msg.error.message));
+        else resolve(msg.result);
+      } else if (msg.method) {
+        for (const fn of this.listeners) fn(msg);
+      }
+    });
+  }
+
+  send(method, params = {}) {
+    const id = ++this.id;
+    return new Promise((resolve, reject) => {
+      this.waiting.set(id, { resolve, reject });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  on(fn) {
+    this.listeners.push(fn);
+  }
+}
+
+async function fetchJson(url, init) {
+  const res = await fetch(url, init);
+  return res.json();
+}
+
+async function waitForPage(port) {
+  for (let i = 0; i < 60; i++) {
+    try {
+      const list = await fetchJson(`http://127.0.0.1:${port}/json/list`);
+      const page = list.find((t) => t.type === "page");
+      if (page) return page.webSocketDebuggerUrl;
+    } catch {}
+    await sleep(250);
+  }
+  throw new Error("Edge did not expose a page target");
+}
+
+/* ---------------- main ---------------- */
+
+const profile = mkdtempSync(join(tmpdir(), "xpay-ui-"));
+const edgeProc = spawn(
+  edge,
+  [
+    "--headless=new",
+    "--disable-gpu",
+    "--no-first-run",
+    "--no-default-browser-check",
+    `--user-data-dir=${profile}`,
+    `--remote-debugging-port=${port}`,
+    "--window-size=390,844",
+    "about:blank",
+  ],
+  { stdio: "ignore" }
+);
+
+let cdp;
+try {
+  const wsUrl = await waitForPage(port);
+  const ws = new WebSocket(wsUrl);
+  await new Promise((resolve, reject) => {
+    ws.addEventListener("open", resolve);
+    ws.addEventListener("error", reject);
+  });
+  cdp = new CDP(ws);
+
+  let errors = [];
+  cdp.on((msg) => {
+    if (msg.method === "Runtime.exceptionThrown") {
+      const d = msg.params.exceptionDetails;
+      errors.push(
+        `${d.text}${d.exception && d.exception.description ? ": " + d.exception.description.split("\n")[0] : ""}`
+      );
+    } else if (msg.method === "Runtime.consoleAPICalled" && msg.params.type === "error") {
+      errors.push(msg.params.args.map((a) => a.value || a.description || "").join(" "));
+    } else if (msg.method === "Log.entryAdded" && msg.params.entry.level === "error") {
+      errors.push(msg.params.entry.text);
+    }
+  });
+
+  await cdp.send("Runtime.enable");
+  await cdp.send("Log.enable");
+  await cdp.send("Page.enable");
+
+  const evaluate = async (expression) => {
+    const r = await cdp.send("Runtime.evaluate", {
+      expression,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    if (r.exceptionDetails) {
+      throw new Error(
+        r.exceptionDetails.exception?.description || r.exceptionDetails.text
+      );
+    }
+    return r.result.value;
+  };
+
+  const goto = async (url) => {
+    errors = [];
+    await cdp.send("Page.navigate", { url });
+    await sleep(1200);
+  };
+
+  const waitUntil = async (expression, ms = 8000) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      try {
+        if (await evaluate(expression)) return true;
+      } catch {}
+      await sleep(150);
+    }
+    return false;
+  };
+
+  /* 1. Register a throwaway customer through the same API the app uses. */
+  const phone = "9" + String(Date.now()).slice(-9);
+  const password = "Ui-Smoke-Pass-2026!";
+  const reg = await fetchJson(`${base}/api/auth/register`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: "UI Smoke",
+      phone,
+      email: `ui${Date.now()}@example.com`,
+      password,
+      invite: "",
+    }),
+  });
+  check("register a test customer", Boolean(reg.token), reg.error?.message);
+  const token = reg.token;
+
+  /* 2. Customer app. */
+  await goto(`${base}/`);
+  check("app boots", await waitUntil("Boolean(window.MP && MP.screens)"));
+  await evaluate(`localStorage.setItem("mp_token", ${JSON.stringify(token)}); location.reload(); true`);
+  await sleep(1500);
+  check("customer session loads", await waitUntil("MP.state.loggedIn === true", 12000));
+
+  // A payout account is required before a withdrawal can be started.
+  const cardAdded = await evaluate(`(async () => {
+    const r = await fetch("/api/cards", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + MP.token },
+      body: JSON.stringify({ kind: "upi", holder: "UI Smoke", upi: "uismoke@ybl" }),
+    });
+    if (!r.ok) return "HTTP " + r.status;
+    await MP.refresh();
+    return true;
+  })()`);
+  check("test customer gets a payout account", cardAdded === true, String(cardAdded));
+
+  const screens = [
+    "home",
+    "buy",
+    "recharge",
+    "withdraw",
+    "records",
+    "team",
+    "invite",
+    "ranking",
+    "award",
+    "tutorial",
+    "notifications",
+    "mine",
+    "settings",
+    "profile",
+    "bankcards",
+    "security",
+    "support",
+    "about",
+    "terms",
+    "privacy",
+  ];
+
+  for (const screen of screens) {
+    errors = [];
+    await evaluate(`MP.go(${JSON.stringify(screen)}); true`);
+    await sleep(450);
+    const info = await evaluate(`(() => {
+      const el = document.getElementById("screen");
+      return {
+        current: MP.ui.screen,
+        text: (el && el.innerText || "").trim().length,
+        html: (el && el.innerHTML || "").length,
+      };
+    })()`);
+    check(
+      `screen ${screen} renders`,
+      info.current === screen && info.text > 20 && info.html > 100,
+      JSON.stringify(info)
+    );
+    check(`screen ${screen} has no JS error`, errors.length === 0, errors.join(" | "));
+  }
+
+  /* 3. Open the buy + withdraw sheets and the confirm modal. */
+  errors = [];
+  await evaluate(`MP.go("buy"); true`);
+  await sleep(250);
+  const buyOpened = await evaluate(`(() => {
+    const btn = document.querySelector('[data-action="buy-submit"]');
+    if (!btn) return "no buy button";
+    const amount = document.getElementById("buyAmount");
+    if (amount) amount.value = "100";
+    document.querySelectorAll("[data-tier]").forEach((b) => b.click());
+    btn.click();
+    return Boolean(document.querySelector(".sheet, .modal"));
+  })()`);
+  await sleep(400);
+  check("buy flow opens a confirm sheet", buyOpened === true, String(buyOpened));
+  check("buy flow has no JS error", errors.length === 0, errors.join(" | "));
+  await evaluate(`MP.closeSheet && MP.closeSheet(); MP.closeModal && MP.closeModal(); true`);
+
+  errors = [];
+  await evaluate(`MP.go("withdraw"); true`);
+  await sleep(300);
+  const withdrawOpened = await evaluate(`(() => {
+    const btn = document.querySelector('[data-action="withdraw-submit"]');
+    if (!btn) return "no withdraw button";
+    const amount = document.getElementById("withdrawAmount");
+    if (amount) amount.value = "500";
+    btn.click();
+    return Boolean(document.querySelector(".sheet, .modal"));
+  })()`);
+  await sleep(400);
+  check("withdraw flow opens a confirm sheet", withdrawOpened === true, String(withdrawOpened));
+  check("withdraw flow has no JS error", errors.length === 0, errors.join(" | "));
+  await evaluate(`MP.closeSheet && MP.closeSheet(); MP.closeModal && MP.closeModal(); true`);
+
+  /* 4. Back office. */
+  const adminPhone = arg("admin-phone", "");
+  const adminPass = arg("admin-pass", "");
+  if (adminPhone && adminPass) {
+    await goto(`${base}/admin`);
+    check("admin panel boots", await waitUntil("Boolean(document.getElementById('root'))"));
+    check(
+      "admin login form renders",
+      await waitUntil("Boolean(document.getElementById('loginForm'))")
+    );
+    errors = [];
+    await evaluate(`(() => {
+      document.getElementById("loginPhone").value = ${JSON.stringify(adminPhone)};
+      document.getElementById("loginPassword").value = ${JSON.stringify(adminPass)};
+      document.getElementById("loginForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      return true;
+    })()`);
+    const loggedIn = await waitUntil(
+      "Boolean(document.querySelector('.content')) && !document.getElementById('loginForm')",
+      12000
+    );
+    check("admin signs in", loggedIn, loggedIn ? "" : "still on login screen");
+    check("admin login has no JS error", errors.length === 0, errors.join(" | "));
+
+    if (loggedIn) {
+      const views = [
+        "overview",
+        "orders",
+        "users",
+        "resets",
+        "ledger",
+        "reconciliation",
+        "adjustments",
+        "staff",
+        "support",
+        "settings",
+        "audit",
+      ];
+      for (const view of views) {
+        errors = [];
+        const clicked = await evaluate(`(() => {
+          const b = document.querySelector('[data-act="nav"][data-view="${view}"]');
+          if (!b) return false;
+          b.click();
+          return true;
+        })()`);
+        await sleep(500);
+        const info = await evaluate(`(() => {
+          const el = document.querySelector(".content");
+          return { text: (el && el.innerText || "").trim().length };
+        })()`);
+        check(`admin view ${view} renders`, clicked && info.text > 10, JSON.stringify(info));
+        check(`admin view ${view} has no JS error`, errors.length === 0, errors.join(" | "));
+      }
+    }
+  } else {
+    results.push({ name: "admin checks", ok: true, detail: "skipped (no --admin-phone/--admin-pass)" });
+  }
+
+  /* 5. Auto-update probe answers on this deployment. */
+  const versionRes = await fetch(`${base}/version.json?t=${Date.now()}`, {
+    headers: { "Cache-Control": "no-cache" },
+  });
+  const version = versionRes.ok ? await versionRes.json() : null;
+  check("version.json is served", versionRes.ok && Boolean(version?.version), JSON.stringify(version));
+} catch (err) {
+  check("smoke run", false, err && err.message);
+} finally {
+  try {
+    if (cdp) await cdp.send("Browser.close");
+  } catch {}
+  try {
+    edgeProc.kill();
+  } catch {}
+  await sleep(500);
+  try {
+    rmSync(profile, { recursive: true, force: true });
+  } catch {}
+}
+
+for (const r of results) {
+  console.log(`${r.ok ? "ok  " : "FAIL"} ${r.name}${r.ok ? "" : "  -> " + r.detail}`);
+}
+const passed = results.filter((r) => r.ok).length;
+console.log(`\n${passed} passed, ${failures} failed`);
+process.exit(failures ? 1 : 0);

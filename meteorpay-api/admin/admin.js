@@ -590,7 +590,11 @@
                       return `
               <tr>
                 <td class="mono">${esc(o.public_id)}</td>
-                <td>${esc(o.user_name)}<div class="small muted">${esc(o.user_phone)}</div></td>
+                <td>${
+                  o.user_public_id
+                    ? `<button class="link" data-act="open-user" data-id="${esc(o.user_public_id)}">${esc(o.user_name)}</button>`
+                    : esc(o.user_name)
+                }<div class="small muted">${esc(o.user_phone)}</div></td>
                 <td>${esc(o.type)}<div class="small muted">${esc(o.method || "")}</div></td>
                 <td class="right mono">${o.currency === "USDT" ? usdt(o.amount) + " USDT" : "₹" + inr(o.amount)}</td>
                 <td class="right mono">${
@@ -1496,6 +1500,17 @@
     if (act === "modal-back" && e.target.dataset.act === "modal-back") return closeModal();
     if (act === "logout") return signOut();
 
+    if (act === "copy") {
+      const text = el.dataset.copy || "";
+      try {
+        await navigator.clipboard.writeText(text);
+        toast("Copied");
+      } catch (err) {
+        toast("Copy failed - select the text and copy it manually", true);
+      }
+      return;
+    }
+
     if (act === "nav") {
       const view = el.dataset.view;
       if (view === "orders") S.data.overview = S.data.overview;
@@ -1915,7 +1930,7 @@
             ? "Pay the customer to the account above, then approve. This releases the locked RP and marks the payout complete."
             : "This posts the ledger entries and credits the customer. It cannot be undone from here."
         }</div>
-        ${rows.map(([k, v]) => `<div class="kv"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join("")}
+        ${rows.map(([k, v]) => `<div class="kv"><span class="k">${esc(k)}</span><span class="v">${esc(v)} <button class="btn sm" data-act="copy" data-copy="${esc(v)}">Copy</button></span></div>`).join("")}
         ${
           proofUrl
             ? `<div style="margin-top:12px"><div class="small muted" style="margin-bottom:6px">Payment screenshot</div>
@@ -2185,6 +2200,23 @@
       }
     }
   });
+
+  /* ---------------- live queue ---------------- */
+  // New orders appear without a manual reload, but a refresh never wipes a
+  // half-typed filter, note or reply.
+  setInterval(async () => {
+    if (!S.token || S.modal || document.visibilityState !== "visible") return;
+    if (!["overview", "orders", "resets"].includes(S.view)) return;
+    const tag = (document.activeElement && document.activeElement.tagName) || "";
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
+    try {
+      await load();
+      if (S.view !== "overview") S.data.overview = await api("/overview");
+      render();
+    } catch (err) {
+      /* a failed background refresh must not interrupt the operator */
+    }
+  }, 30000);
 
   /* ---------------- boot ---------------- */
   (async function boot() {

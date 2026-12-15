@@ -28,6 +28,8 @@ body {
 
 button, input, select, textarea { font: inherit; color: inherit; }
 a { color: var(--brand); text-decoration: none; }
+.link { background: none; border: 0; padding: 0; color: var(--brand); font-weight: 600; cursor: pointer; }
+.link:hover { text-decoration: underline; }
 
 /* ---------------- login ---------------- */
 .login-wrap {

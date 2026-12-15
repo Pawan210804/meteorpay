@@ -578,7 +578,7 @@ function adminWhere({ type, status, search } = {}) {
 function listAdmin({ type, status, search, limit = 100, offset = 0 } = {}) {
   const { sql, params } = adminWhere({ type, status, search });
   return all(
-    `SELECT o.*, u.name AS user_name, u.phone AS user_phone,
+    `SELECT o.*, u.name AS user_name, u.phone AS user_phone, u.public_id AS user_public_id,
             CASE WHEN p.order_id IS NOT NULL THEN 1 ELSE 0 END AS has_proof${sql}
       ORDER BY o.created_at DESC, o.id DESC LIMIT ? OFFSET ?`,
     ...params,
