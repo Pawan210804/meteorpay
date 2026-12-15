@@ -28,8 +28,10 @@ writeFileSync(
 );
 
 /* Fresh id per deploy: cache-busts every JS/CSS URL and lets an open app
- * notice a new deploy through /version.json and reload itself. */
-const buildId = Date.now().toString(36);
+ * notice a new deploy through /version.json and reload itself. builtAt is a
+ * number so the Android app can compare bundled vs downloaded versions. */
+const builtAt = Date.now();
+const buildId = builtAt.toString(36);
 
 /* 2. public/ = mobile web app + admin panel */
 const SKIP = new Set(["_redirects", "_headers", "README.md", ".DS_Store"]);
@@ -62,7 +64,7 @@ cpSync(adminDir, join(publicDir, "admin"), {
 const indexPath = join(publicDir, "index.html");
 const indexHtml = readFileSync(indexPath, "utf8").replace(/\?v=[0-9A-Za-z._-]+/g, `?v=${buildId}`);
 writeFileSync(indexPath, indexHtml);
-writeFileSync(join(publicDir, "version.json"), JSON.stringify({ version: buildId }));
+writeFileSync(join(publicDir, "version.json"), JSON.stringify({ version: buildId, builtAt }));
 
 /* 3. same hardening headers security.js sets on Node, plus a cache policy */
 const CSP = [
@@ -101,6 +103,9 @@ writeFileSync(
 /version.json
   Cache-Control: no-store
 
+/app-bundle.zip
+  Cache-Control: no-store
+
 /css/*
   Cache-Control: no-cache
 
@@ -116,6 +121,96 @@ writeFileSync(
 /admin/*
   Cache-Control: no-store
 `
+);
+
+/* Store-only ZIP of the mobile web app for the Android updater. No
+ * compression keeps this tiny and dependency-free; the APK/HTTP layer
+ * already handles size. */
+const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+function writeZip(root, skip) {
+  const entries = [];
+  const collect = (dir, prefix) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      const rel = prefix ? prefix + "/" + entry.name : entry.name;
+      if (skip(rel)) continue;
+      if (entry.isDirectory()) collect(full, rel);
+      else entries.push({ name: rel, data: readFileSync(full) });
+    }
+  };
+  collect(root, "");
+  const chunks = [];
+  const central = [];
+  let offset = 0;
+  for (const { name, data } of entries) {
+    const nameBuf = Buffer.from(name, "utf8");
+    const crc = crc32(data);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0, 6);
+    local.writeUInt16LE(0, 8);
+    local.writeUInt16LE(0, 10);
+    local.writeUInt16LE(0, 12);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    local.writeUInt16LE(0, 28);
+    chunks.push(local, nameBuf, data);
+    const cd = Buffer.alloc(46);
+    cd.writeUInt32LE(0x02014b50, 0);
+    cd.writeUInt16LE(20, 4);
+    cd.writeUInt16LE(20, 6);
+    cd.writeUInt16LE(0, 8);
+    cd.writeUInt16LE(0, 10);
+    cd.writeUInt16LE(0, 12);
+    cd.writeUInt16LE(0, 14);
+    cd.writeUInt32LE(crc, 16);
+    cd.writeUInt32LE(data.length, 20);
+    cd.writeUInt32LE(data.length, 24);
+    cd.writeUInt16LE(nameBuf.length, 28);
+    cd.writeUInt16LE(0, 30);
+    cd.writeUInt16LE(0, 32);
+    cd.writeUInt16LE(0, 34);
+    cd.writeUInt16LE(0, 36);
+    cd.writeUInt32LE(0, 38);
+    cd.writeUInt32LE(offset, 42);
+    central.push(cd, nameBuf);
+    offset += local.length + nameBuf.length + data.length;
+  }
+  const cdBuf = Buffer.concat(central);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(0, 4);
+  eocd.writeUInt16LE(0, 6);
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(cdBuf.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  eocd.writeUInt16LE(0, 20);
+  return Buffer.concat([...chunks, cdBuf, eocd]);
+}
+writeFileSync(
+  join(publicDir, "app-bundle.zip"),
+  writeZip(
+    publicDir,
+    (rel) =>
+      rel === "admin" ||
+      rel.startsWith("admin/") ||
+      rel === "_headers" ||
+      rel === "_redirects" ||
+      rel === "app-bundle.zip"
+  )
 );
 
 const count = (dir) => {
@@ -140,4 +235,4 @@ console.log(
   `[build] public/  ${staged.files} files, ${(staged.bytes / 1024 / 1024).toFixed(1)} MB`
 );
 console.log(`[build] generated ${generatedSchema}`);
-console.log(`[build] version ${buildId}`);
+console.log(`[build] version ${buildId} (builtAt ${builtAt})`);

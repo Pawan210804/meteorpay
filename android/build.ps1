@@ -15,6 +15,22 @@ $env:JAVA_HOME = $jdk
 Remove-Item -Recurse -Force $out -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force (Join-Path $out "classes"), (Join-Path $out "dex") | Out-Null
 
+# The app ships the website inside the APK, then downloads newer builds in the
+# background. Package the same build that is live: deploy the Worker first.
+$public = Join-Path $root "..\cf\public"
+if (-not (Test-Path (Join-Path $public "index.html"))) {
+    Push-Location (Join-Path $root "..\cf")
+    & node scripts\build.mjs
+    Pop-Location
+}
+Write-Host "[0/7] packing the web app into assets/www"
+$assetsWww = Join-Path $root "assets\www"
+Remove-Item -Recurse -Force (Join-Path $root "assets") -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force $assetsWww | Out-Null
+Get-ChildItem $public -Force | Where-Object { $_.Name -notin @("admin", "_headers", "_redirects", "app-bundle.zip") } | ForEach-Object {
+    Copy-Item $_.FullName (Join-Path $assetsWww $_.Name) -Recurse -Force
+}
+
 Write-Host "[1/7] compiling resources"
 & (Join-Path $bt "aapt2.exe") compile --dir (Join-Path $root "res") -o (Join-Path $out "res.zip")
 
@@ -22,6 +38,29 @@ Write-Host "[2/7] linking resources"
 & (Join-Path $bt "aapt2.exe") link -o (Join-Path $out "base.apk") -I $jar `
     --manifest (Join-Path $root "AndroidManifest.xml") `
     -R (Join-Path $out "res.zip") --auto-add-overlay
+
+# aapt2 on Windows stores -A paths with backslashes, which Android's
+# AssetManager cannot open. Add assets here with normal forward slashes.
+Write-Host "[2b/7] adding bundled web app"
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$apkPath = Join-Path $out "base.apk"
+$assetRoot = Join-Path $root "assets"
+$zip = [System.IO.Compression.ZipFile]::Open($apkPath, [System.IO.Compression.ZipArchiveMode]::Update)
+try {
+    Get-ChildItem $assetRoot -Recurse -File | ForEach-Object {
+        $rel = $_.FullName.Substring($assetRoot.Length + 1).Replace('\', '/')
+        $entryName = "assets/" + $rel
+        $old = $zip.GetEntry($entryName)
+        if ($old) { $old.Delete() }
+        $entry = $zip.CreateEntry($entryName, [System.IO.Compression.CompressionLevel]::Optimal)
+        $target = $entry.Open()
+        $source = [System.IO.File]::OpenRead($_.FullName)
+        try { $source.CopyTo($target) } finally { $source.Dispose(); $target.Dispose() }
+    }
+} finally {
+    $zip.Dispose()
+}
 
 Write-Host "[3/7] compiling java"
 $sources = Get-ChildItem -Recurse (Join-Path $root "src") -Filter *.java | ForEach-Object { $_.FullName }

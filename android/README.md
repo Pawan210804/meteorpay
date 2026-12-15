@@ -1,11 +1,13 @@
 # X Pay Android app
 
-A thin, signed Android wrapper around the live site. The app itself is still the
-web app on Cloudflare, so anything you deploy shows up in every installed phone
-without shipping a new APK.
+A signed Android app with the whole X Pay website bundled inside the APK. It
+opens instantly and works on weak networks; the API still comes from Cloudflare.
+On every app start (and while it is open) it checks for a newer web build. A new
+build is downloaded in the background and used from the next app start, so a
+deploy never reloads a screen or clears a half-filled payment form.
 
 - Package: `com.xpay.app`
-- Opens: `https://meteorpay-api.ppt-delhi.workers.dev/`
+- API + updates: `https://meteorpay-api.ppt-delhi.workers.dev/`
 - Min Android: 6.0 (API 23) · Target: Android 14 (API 34)
 
 ## Install on a phone
@@ -17,8 +19,9 @@ without shipping a new APK.
 
 ## Update
 
-The app always loads the live site, so content changes need no new APK. You only
-build again when you change the icon, the name, the URL or the Android code.
+Web changes need no new APK: the app downloads the new web bundle on its own and
+applies it on the next start. Build a new APK only when the icon, name, URL or
+Android code changes.
 
 To ship a new APK over the old one:
 
@@ -28,6 +31,9 @@ To ship a new APK over the old one:
    or Android will refuse and the user has to uninstall first.
 
 ## Build
+
+Deploy the website first (`npm run deploy` in `cf`), then build the APK so the
+bundled copy is exactly the live build:
 
 ```powershell
 cd C:\Users\hp\meteorpay\android
