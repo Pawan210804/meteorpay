@@ -8,7 +8,9 @@
     "dev": "npm run build && wrangler dev",
     "deploy": "npm run build && wrangler deploy",
     "dump": "node scripts/dump.mjs",
-    "import": "node scripts/import.mjs"
+    "import": "node scripts/import.mjs",
+    "setup-admin": "node scripts/setup-admin.mjs",
+    "e2e": "node scripts/e2e.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.25.0",

@@ -6,6 +6,10 @@ words. Total time: about 45-60 minutes. Total cost: **₹0 forever**.
 The detailed technical version of this same plan is in
 [`FREE-HOSTING.md`](FREE-HOSTING.md). This file is the simple one.
 
+> **No card?** This plan needs a card for the Oracle sign-up. If that is
+> blocked, use the Cloudflare route instead: [`../cf/DEPLOY-STEPS.md`](../cf/DEPLOY-STEPS.md).
+> It is also ₹0 forever, needs only an email address, and runs the same code.
+
 ---
 
 ## Before you start

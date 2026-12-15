@@ -2,6 +2,13 @@
 
 > New to servers? Follow **[`EASY-STEPS.md`](EASY-STEPS.md)** instead - same plan,
 > plain language, every link included. This file is the technical reference.
+>
+> **No card for Oracle/Google?** There is a second, card-free route:
+> **[`../cf/DEPLOY-STEPS.md`](../cf/DEPLOY-STEPS.md)** runs the identical API and
+> UI on Cloudflare Workers with SQLite-backed Durable Objects (free plan,
+> 100k requests/day). The adapter design is documented in
+> **[`../cf/README.md`](../cf/README.md)**. Both routes can coexist; only run one
+> against the live database at a time.
 
 The API needs three things that free "app platforms" usually take away: an
 **always-on process**, a **persistent disk** for SQLite, and **no cold starts**.
