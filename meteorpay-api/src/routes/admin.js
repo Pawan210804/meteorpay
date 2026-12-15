@@ -77,6 +77,7 @@ router.get("/overview", requireAuth, requireAdmin, (req, res) => {
 
   res.json({
     users: { total: Number(userCount.c), frozen: Number(frozen.c), kycPending: Number(kycPending.c) },
+    passwordResets: Number(get("SELECT COUNT(*) AS c FROM password_resets WHERE status = 'pending'").c),
     orders: counts,
     today: { volume: Number(volumeToday.s), fees: Number(feesToday.s) },
     liabilities: { rp: -Number(liabilitiesRp.s), usdt: -Number(liabilitiesUsdt.s) },
@@ -311,6 +312,72 @@ router.post("/users/:id/password", requireAuth, requireSuper, (req, res, next) =
     auth.revokeAll(user.id);
     audit(req.user.public_id, "user.password_reset", user.public_id, { generated: !given }, req.ip);
     res.json({ ok: true, generated: !given, password: given ? null : password });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/* ---------------- customer password reset requests ---------------- */
+
+router.get("/password-resets", requireAuth, requireSuper, (req, res) => {
+  const resets = all(
+    `SELECT r.id, r.created_at AS requestedAt, u.public_id AS userId, u.name, u.phone, u.status AS userStatus
+       FROM password_resets r JOIN users u ON u.id = r.user_id
+      WHERE r.status = 'pending' ORDER BY r.id DESC LIMIT 100`
+  );
+  res.json({ resets });
+});
+
+router.post("/password-resets/:id/approve", requireAuth, requireSuper, (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const request = get("SELECT * FROM password_resets WHERE id = ? AND status = 'pending'", id);
+    if (!request) throw errors.notFound("Reset request not found or already handled.");
+    const user = get("SELECT * FROM users WHERE id = ?", request.user_id);
+    if (!user) throw errors.notFound("User not found.");
+
+    tx(() => {
+      run("UPDATE users SET password_hash = ? WHERE id = ?", request.password_hash, user.id);
+      run(
+        "UPDATE password_resets SET status = 'approved', decided_at = ?, decided_by = ? WHERE id = ?",
+        Date.now(),
+        req.user.public_id,
+        id
+      );
+      auth.revokeAll(user.id);
+    });
+    notifications.push(
+      user.id,
+      "Password changed",
+      "Support approved your password reset. Sign in with the new password you chose.",
+      "security"
+    );
+    audit(req.user.public_id, "user.password_reset_approved", user.public_id, { request: id }, req.ip);
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post("/password-resets/:id/reject", requireAuth, requireSuper, (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const row = get("SELECT * FROM password_resets WHERE id = ? AND status = 'pending'", id);
+    if (!row) throw errors.notFound("Reset request not found or already handled.");
+    run(
+      "UPDATE password_resets SET status = 'rejected', decided_at = ?, decided_by = ? WHERE id = ?",
+      Date.now(),
+      req.user.public_id,
+      id
+    );
+    notifications.push(
+      row.user_id,
+      "Password reset declined",
+      "Your password reset request was declined. Your old password still works. Contact support if you need help.",
+      "security"
+    );
+    audit(req.user.public_id, "user.password_reset_rejected", null, { request: id }, req.ip);
+    res.json({ ok: true });
   } catch (err) {
     next(err);
   }

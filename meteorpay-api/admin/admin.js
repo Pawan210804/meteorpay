@@ -246,6 +246,8 @@
     render(true);
     try {
       await load();
+      // Keep the sidebar counters honest after acting on another screen.
+      if (S.view !== "overview" && S.data.overview) S.data.overview = await api("/overview");
     } catch (err) {
       toast(err.message, true);
     }
@@ -283,6 +285,9 @@
       case "user":
         S.data.user = await api("/users/" + encodeURIComponent(S.params.id));
         break;
+      case "resets":
+        S.data.resets = await api("/password-resets");
+        break;
       case "reconciliation":
         S.data.reconciliation = await api("/reconciliation");
         break;
@@ -317,6 +322,7 @@
     ["overview", "◈", "Overview", ["admin", "finance", "support"]],
     ["orders", "▤", "Orders", ["admin", "finance", "support"]],
     ["users", "◉", "Users", ["admin", "finance", "support"]],
+    ["resets", "⟳", "Password resets", ["admin"]],
     ["ledger", "≡", "Ledger", ["admin", "finance"]],
     ["reconciliation", "⚖", "Reconciliation", ["admin", "finance"]],
     ["adjustments", "⇄", "Adjustments", ["admin", "finance"]],
@@ -331,6 +337,7 @@
 
   function shell(content) {
     const pending = S.data.overview ? S.data.overview.orders.pending : 0;
+    const resets = S.data.overview ? S.data.overview.passwordResets || 0 : 0;
     return `
       <div class="shell">
         <aside class="sidebar">
@@ -344,6 +351,7 @@
               <button data-act="nav" data-view="${id}" class="${S.view === id ? "active" : ""}">
                 <span class="ico">${ico}</span>${label}
                 ${id === "orders" && pending ? `<span class="pill">${pending}</span>` : ""}
+                ${id === "resets" && resets ? `<span class="pill">${resets}</span>` : ""}
               </button>`
             ).join("")}
           </nav>
@@ -374,6 +382,7 @@
       overview: "Overview",
       orders: "Orders & settlement",
       users: "Users",
+      resets: "Password resets",
       user: "User detail",
       ledger: "Ledger",
       reconciliation: "Reconciliation",
@@ -676,6 +685,45 @@
           <button class="btn sm" data-act="users-prev" ${offset <= 0 ? "disabled" : ""}>← Previous</button>
           <button class="btn sm" data-act="users-next" ${offset + list.length >= total ? "disabled" : ""}>Next →</button>
         </div>
+      </div>`;
+  }
+
+  /* ---------------- password reset requests ---------------- */
+  function resetsView() {
+    const d = S.data.resets || { resets: [] };
+    const list = d.resets || [];
+    return `
+      <div class="card pad">
+        <h3>Customer password reset requests</h3>
+        <div class="small muted" style="margin:6px 0 12px;line-height:1.6">
+          A customer who forgot their password picks a new one in the app. Nothing changes until you approve it here.
+          Verify the person first (Telegram support chat from their registered number).
+          Approving signs them out everywhere and switches them to the new password they chose.
+        </div>
+        <table>
+          <thead><tr><th>Requested</th><th>Customer</th><th>Phone</th><th>Account</th><th></th></tr></thead>
+          <tbody>
+            ${
+              list.length
+                ? list
+                    .map(
+                      (r) => `
+              <tr>
+                <td class="nowrap muted">${dt(r.requestedAt)}</td>
+                <td><b>${esc(r.name)}</b><div class="small muted mono">${esc(r.userId)}</div></td>
+                <td class="mono">${esc(r.phone)}</td>
+                <td>${badge(r.userStatus)}</td>
+                <td class="right nowrap">
+                  <button class="btn sm green" data-act="reset-approve" data-id="${r.id}" data-name="${esc(r.name)}" data-phone="${esc(r.phone)}">Approve</button>
+                  <button class="btn sm red" data-act="reset-reject" data-id="${r.id}">Reject</button>
+                </td>
+              </tr>`
+                    )
+                    .join("")
+                : `<tr><td colspan="5" class="empty">No pending reset requests</td></tr>`
+            }
+          </tbody>
+        </table>
       </div>`;
   }
 
@@ -1418,6 +1466,7 @@
         case "overview": content = overviewView(); break;
         case "orders": content = ordersView(); break;
         case "users": content = usersView(); break;
+        case "resets": content = resetsView(); break;
         case "user": content = userView(); break;
         case "ledger": content = ledgerView(); break;
         case "reconciliation": content = reconciliationView(); break;
@@ -1541,6 +1590,40 @@
         toast(err.message, true);
       }
       return render();
+    }
+
+    if (act === "reset-approve") {
+      openModal(`
+        <h3>Approve password reset?</h3>
+        <div class="sub">${esc(el.dataset.name)} (${esc(el.dataset.phone)}) will be signed out everywhere and can then sign in with the new password they chose. Only approve after you have verified the customer.</div>
+        <div class="row end">
+          <button class="btn" data-act="modal-close">Cancel</button>
+          <button class="btn green" data-act="do-reset-approve" data-id="${el.dataset.id}">Approve</button>
+        </div>`);
+      return;
+    }
+
+    if (act === "do-reset-approve") {
+      closeModal();
+      try {
+        await api("/password-resets/" + Number(el.dataset.id) + "/approve", { method: "POST" });
+        toast("Password updated — tell the customer to sign in with the new one");
+        await go("resets");
+      } catch (err) {
+        toast(err.message, true);
+      }
+      return;
+    }
+
+    if (act === "reset-reject") {
+      try {
+        await api("/password-resets/" + Number(el.dataset.id) + "/reject", { method: "POST" });
+        toast("Reset request rejected — the old password still works");
+        await go("resets");
+      } catch (err) {
+        toast(err.message, true);
+      }
+      return;
     }
 
     if (act === "user-password") {

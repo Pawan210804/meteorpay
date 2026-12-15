@@ -7,6 +7,7 @@ export const TABLE_ORDER = [
   "kyc_documents",
   "sessions",
   "user_notes",
+  "password_resets",
   "accounts",
   "journals",
   "postings",

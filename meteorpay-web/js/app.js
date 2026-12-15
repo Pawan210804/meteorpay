@@ -394,6 +394,62 @@
     }
   }
 
+  /* Forgot password: the customer picks the new password here; support verifies
+     them on Telegram and approves it from the back office before it works. */
+  function openForgotSheet() {
+    const phone = (($("#authPhone") || {}).value || "").replace(/\D/g, "").slice(0, 10);
+    openSheet(sheetWrap({
+      title: "Forgot password",
+      body: `
+        <form id="forgotForm" novalidate>
+          <div class="field">
+            <label class="label">Registered mobile number</label>
+            <div class="input-wrap soft"><span class="prefix">+91</span><span class="input-icon" style="margin-left:2px">${MP.icon("phone", 18)}</span><input id="forgotPhone" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number" value="${MP.esc(phone)}" autocomplete="tel" /></div>
+          </div>
+          <div class="field">
+            <label class="label">New password</label>
+            <div class="input-wrap soft"><span class="input-icon">${MP.icon("lock", 18)}</span><input id="forgotPass" type="password" placeholder="Create a password (min 8)" autocomplete="new-password" /></div>
+          </div>
+          <div class="field">
+            <label class="label">Confirm new password</label>
+            <div class="input-wrap soft"><span class="input-icon">${MP.icon("lock", 18)}</span><input id="forgotPass2" type="password" placeholder="Re-enter new password" autocomplete="new-password" /></div>
+          </div>
+          <div class="form-error" id="forgotError"></div>
+          <button class="btn btn-primary btn-block mt8" type="submit">Reset password</button>
+          <div class="tiny muted mt12" style="text-align:center;line-height:1.6">For your security, support confirms it is really you on Telegram @Xpayofficial0 before the new password works.</div>
+        </form>`,
+    }));
+  }
+
+  function submitForgot(e) {
+    const phone = (($("#forgotPhone") || {}).value || "").trim();
+    const p1 = ($("#forgotPass") || {}).value || "";
+    const p2 = ($("#forgotPass2") || {}).value || "";
+    const err = $("#forgotError");
+    const fail = (msg) => { if (err) err.textContent = msg; else MP.toast(msg); };
+    if (err) err.textContent = "";
+    if (!/^\d{10}$/.test(phone)) return fail("Enter your registered 10-digit mobile number.");
+    if (p1.length < 8) return fail("New password must be at least 8 characters.");
+    if (p1 !== p2) return fail("Passwords do not match.");
+    const btn = e.target.querySelector('button[type="submit"]');
+    if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Please wait…'; }
+    MP.api("/auth/forgot", { method: "POST", body: { phone, password: p1 } })
+      .then(() => {
+        closeSheet();
+        openModal(modalWrap(`
+          <div class="badge-icon" style="margin:0 auto 12px;width:54px;height:54px;border-radius:18px">${MP.icon("telegram", 24)}</div>
+          <div class="modal-title">Request sent</div>
+          <div class="modal-sub">Message <b>@Xpayofficial0</b> on Telegram from your registered number so support can confirm it is you. Once approved, sign in with your new password.</div>
+          <a class="btn btn-primary btn-block mt16" href="https://t.me/Xpayofficial0" target="_blank" rel="noopener">Open Telegram support</a>
+          <button class="btn btn-ghost btn-block mt4" data-close-modal>Close</button>
+        `));
+      })
+      .catch((err) => {
+        if (btn) { btn.disabled = false; btn.innerHTML = "Reset password"; }
+        fail(err.message);
+      });
+  }
+
   /* ---------------- buy flow ---------------- */
   const UPI_APPS = [
     { id: "phonepe", name: "PhonePe", short: "Pe", cls: "phonepe" },
@@ -1025,10 +1081,7 @@
       case "skip-onboarding": S.seenOnboarding = true; MP.save(); MP.ui.stack = []; MP.go("login"); break;
       case "toggle-auth": MP.ui.authMode = actionEl.dataset.mode; MP.render(); break;
       case "toggle-password": togglePassword(); break;
-      case "forgot":
-        openModal(confirmModal("Reset password", "For your security, password resets are handled by support. Email support@xpay.app from your registered address and we will verify your account.", "toast-reset", "Contact support"));
-        break;
-      case "toast-reset": closeModal(); MP.toast("Email support@xpay.app to reset your password"); break;
+      case "forgot": openForgotSheet(); break;
       case "toggle-balance":
         S.settings.hideBalance = !S.settings.hideBalance; MP.save(); MP.render(true); break;
       case "language": languageSheet(); break;
@@ -1140,6 +1193,7 @@
   document.addEventListener("submit", (e) => {
     e.preventDefault();
     if (e.target.id === "authForm") return submitAuth(e);
+    if (e.target.id === "forgotForm") return submitForgot(e);
     if (e.target.id === "profileForm") {
       const name = ($("#profileName") || {}).value.trim();
       const email = ($("#profileEmail") || {}).value.trim();

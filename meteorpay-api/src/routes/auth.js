@@ -46,6 +46,20 @@ router.post("/login", authLimiter, (req, res, next) => {
   }
 });
 
+// Forgot password: the customer picks a new password now, an admin approves it
+// later from the back office.
+router.post("/forgot", authLimiter, (req, res, next) => {
+  try {
+    const body = req.body || {};
+    const phone = v.phone(body.phone);
+    const password = v.newPassword(body.password);
+    auth.requestPasswordReset({ phone, password });
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.post("/logout", requireAuth, (req, res) => {
   const token = (req.headers.authorization || "").replace("Bearer ", "");
   const { verifyToken } = require("../lib/crypto");

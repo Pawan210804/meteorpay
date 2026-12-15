@@ -152,6 +152,22 @@ async function main() {
   const adminOrders = await call("GET", "/api/admin/orders?limit=50", { token: adminToken });
   check("admin order list renders", adminOrders.status === 200 && Array.isArray(adminOrders.body.orders), `got ${adminOrders.status}`);
 
+  /* ---------------- forgot password ---------------- */
+  const newPass = "e2e-new-password-1";
+  const forgot = await call("POST", "/api/auth/forgot", { body: { phone, password: newPass } });
+  check("forgot password accepts a new password", forgot.status === 200 && forgot.body.ok === true, `got ${forgot.status}`);
+  const oldStill = await call("POST", "/api/auth/login", { body: { phone, password: "e2e-customer-pass" } });
+  check("old password still works while the reset is pending", oldStill.status === 200, `got ${oldStill.status}`);
+  const resetList = await call("GET", "/api/admin/password-resets", { token: adminToken });
+  const resetReq = resetList.body && resetList.body.resets && resetList.body.resets.find((r) => r.phone === phone);
+  check("admin sees the pending reset request", resetList.status === 200 && !!resetReq, `got ${resetList.status}`);
+  const resetApprove = await call("POST", `/api/admin/password-resets/${resetReq && resetReq.id}/approve`, { token: adminToken });
+  check("admin can approve the reset", resetApprove.status === 200, `got ${resetApprove.status} ${resetApprove.text.slice(0, 120)}`);
+  const oldSession = await call("GET", "/api/state", { token: userToken });
+  check("approving revokes the customer's old sessions", oldSession.status === 401, `got ${oldSession.status}`);
+  const newLogin = await call("POST", "/api/auth/login", { body: { phone, password: newPass } });
+  check("customer signs in with the new password", newLogin.status === 200 && !!newLogin.body.token, `got ${newLogin.status}`);
+
   /* ---------------- backup ---------------- */
   const backup = await call("GET", "/__export", { headers: { "x-import-token": TOKEN } });
   check(

@@ -22,6 +22,7 @@ process.env.NODE_ENV = "test";
 const app = require("../src/server");
 const { server } = app;
 const { get, all } = require("../src/db");
+const { buckets: rateBuckets } = require("../src/middleware/rateLimit");
 const { seedTestData } = require("./fixtures");
 
 let base;
@@ -821,7 +822,83 @@ test("weak and common passwords are rejected at registration", async () => {
   assert.match(res.body.error.message, /common|predictable/i);
 });
 
+test("forgot password needs admin approval and signs out old sessions", async () => {
+  const phone = "9777000133";
+  const oldPass = "old-password-123";
+  const newPass = "new-password-456";
+  const created = await api("POST", "/api/auth/register", {
+    body: { name: "Reset User", phone, password: oldPass },
+  });
+  assert.equal(created.status, 201);
+  const oldToken = created.body.token;
+
+  const weak = await api("POST", "/api/auth/forgot", { body: { phone, password: "short" } });
+  assert.equal(weak.status, 400);
+
+  // Same generic answer for a number that has no account.
+  const unknown = await api("POST", "/api/auth/forgot", { body: { phone: "9777000199", password: newPass } });
+  assert.equal(unknown.status, 200);
+  assert.deepEqual(unknown.body, { ok: true });
+
+  const requested = await api("POST", "/api/auth/forgot", { body: { phone, password: newPass } });
+  assert.equal(requested.status, 200);
+  assert.deepEqual(requested.body, { ok: true });
+
+  // Nothing changes until approval.
+  const stillOld = await api("POST", "/api/auth/login", { body: { phone, password: oldPass } });
+  assert.equal(stillOld.status, 200);
+  const tooEarly = await api("POST", "/api/auth/login", { body: { phone, password: newPass } });
+  assert.equal(tooEarly.status, 401);
+
+  // Only a full admin can see or decide requests.
+  assert.equal((await api("GET", "/api/admin/password-resets", { token: tokens.finance })).status, 403);
+  const listed = await api("GET", "/api/admin/password-resets", { token: tokens.admin });
+  assert.equal(listed.status, 200);
+  const req = listed.body.resets.find((r) => r.phone === phone);
+  assert.ok(req, "pending request is listed");
+  assert.equal(req.userStatus, "active");
+  assert.equal((await api("POST", `/api/admin/password-resets/${req.id}/approve`, { token: tokens.finance })).status, 403);
+
+  const approved = await api("POST", `/api/admin/password-resets/${req.id}/approve`, { token: tokens.admin });
+  assert.equal(approved.status, 200);
+  assert.equal((await api("POST", `/api/admin/password-resets/${req.id}/approve`, { token: tokens.admin })).status, 404);
+
+  // Old sessions and old password are dead; only the new password works.
+  assert.equal((await api("GET", "/api/state", { token: oldToken })).status, 401);
+  assert.equal((await api("POST", "/api/auth/login", { body: { phone, password: oldPass } })).status, 401);
+  const fresh = await api("POST", "/api/auth/login", { body: { phone, password: newPass } });
+  assert.equal(fresh.status, 200);
+  const notes = (await api("GET", "/api/state", { token: fresh.body.token })).body.state.notifications || [];
+  assert.ok(notes.some((n) => /Password changed/.test(n.title)));
+});
+
+test("rejecting a password reset keeps the old password", async () => {
+  const phone = "9777000144";
+  const oldPass = "old-password-123";
+  const newPass = "new-password-456";
+  const created = await api("POST", "/api/auth/register", {
+    body: { name: "Reject User", phone, password: oldPass },
+  });
+  assert.equal(created.status, 201);
+
+  await api("POST", "/api/auth/forgot", { body: { phone, password: newPass } });
+  const listed = await api("GET", "/api/admin/password-resets", { token: tokens.admin });
+  const req = listed.body.resets.find((r) => r.phone === phone);
+  assert.ok(req);
+  const rejected = await api("POST", `/api/admin/password-resets/${req.id}/reject`, { token: tokens.admin });
+  assert.equal(rejected.status, 200);
+  assert.equal((await api("POST", `/api/admin/password-resets/${req.id}/approve`, { token: tokens.admin })).status, 404);
+
+  const after = await api("GET", "/api/admin/password-resets", { token: tokens.admin });
+  assert.ok(!after.body.resets.some((r) => r.phone === phone));
+  assert.equal((await api("POST", "/api/auth/login", { body: { phone, password: newPass } })).status, 401);
+  assert.equal((await api("POST", "/api/auth/login", { body: { phone, password: oldPass } })).status, 200);
+});
+
 test("repeated failed logins lock the account temporarily", async () => {
+  // The whole suite shares one IP, so clear the request limiter first; this
+  // test is about the per-account login guard, not the per-IP bucket.
+  rateBuckets.clear();
   const phone = "9777000122";
   const created = await api("POST", "/api/auth/register", {
     body: { name: "Lock Test", phone, password: "correct-horse-1" },

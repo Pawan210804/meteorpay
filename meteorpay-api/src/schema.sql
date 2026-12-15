@@ -52,6 +52,19 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 
+-- Self-service password reset requests. The customer chooses the new password
+-- in the app; nothing changes until a back-office admin approves the request.
+CREATE TABLE IF NOT EXISTS password_resets (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id       INTEGER NOT NULL REFERENCES users(id),
+  password_hash TEXT    NOT NULL,
+  status        TEXT    NOT NULL DEFAULT 'pending',  -- pending | approved | rejected
+  created_at    INTEGER NOT NULL,
+  decided_at    INTEGER,
+  decided_by    TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_password_resets_status ON password_resets(status, created_at);
+
 CREATE TABLE IF NOT EXISTS user_notes (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id    INTEGER NOT NULL REFERENCES users(id),

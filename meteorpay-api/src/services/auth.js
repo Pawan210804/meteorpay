@@ -165,4 +165,24 @@ function revokeOthers(userId, keepSid) {
   );
 }
 
-module.exports = { register, login, adminLogin, logout, revokeAll, revokeOthers, issueSession };
+/* The customer chooses the new password, but nothing changes until an admin
+ * approves: with no SMS or email there is no other way to prove who is asking,
+ * so support verifies them first. Unknown numbers get the same answer and the
+ * same hashing work as real ones. Only the hash is queued, never the password. */
+function requestPasswordReset({ phone, password }) {
+  const passwordHash = hashPassword(String(password));
+  const user = users.findByPhone(phone);
+  if (!user || user.status !== "active") return;
+  tx(() => {
+    run("DELETE FROM password_resets WHERE user_id = ? AND status = 'pending'", user.id);
+    run(
+      "INSERT INTO password_resets (user_id, password_hash, status, created_at) VALUES (?,?,?,?)",
+      user.id,
+      passwordHash,
+      "pending",
+      Date.now()
+    );
+  });
+}
+
+module.exports = { register, login, adminLogin, logout, revokeAll, revokeOthers, issueSession, requestPasswordReset };
