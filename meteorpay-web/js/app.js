@@ -503,6 +503,10 @@
     return (MP.state && MP.state.config && MP.state.config.upi_id) || "paytm.s2yxmys@pty";
   };
 
+  MP.upiName = function () {
+    return (MP.state && MP.state.config && MP.state.config.upi_name) || "Vishal";
+  };
+
   function renderUpiQr() {
     const box = $("#upiQrBox");
     if (!box) return;
@@ -519,10 +523,11 @@
 
   MP.getUpiUrl = function (app, amount) {
     const pa = MP.upiId();
-    // Same minimal URI as the QR: payee + amount. Apps resolve the payee name
-    // from the VPA themselves, so pn is omitted and cannot mismatch.
+    const pn = encodeURIComponent(MP.upiName());
+    // Same standard URI as the QR: payee VPA + registered payee name + amount.
+    // The name must match the VPA's account holder or UPI apps decline payment.
     const amt = Number(amount);
-    const common = `pa=${pa}${amt > 0 ? `&am=${amt.toFixed(2)}` : ""}&cu=INR`;
+    const common = `pa=${pa}&pn=${pn}${amt > 0 ? `&am=${amt.toFixed(2)}` : ""}&cu=INR`;
     switch (app) {
       case "phonepe":
         return `phonepe://pay?${common}`;

@@ -1288,6 +1288,7 @@
   /* ---------------- settings ---------------- */
   const SETTING_FIELDS = [
     ["upi_id", "UPI ID (buy payments)", "text"],
+    ["upi_name", "Payee name (as on UPI ID)", "text"],
     ["rate_usdt", "USDT rate (paise)", "number"],
     ["buy_bonus_pct", "Buy bonus (%)", "number"],
     ["sell_fee_pct", "Sell fee (%)", "number"],

@@ -34,6 +34,9 @@ const DEFAULTS = {
   maintenance: false,
   support_email: "support@xpay.app",
   upi_id: "paytm.s2yxmys@pty",
+  // Must match the account holder name registered on upi_id: UPI apps and
+  // NPCI check the payee name sent in an intent, and a wrong name fails payment.
+  upi_name: "Vishal",
   brand: "X Pay",
   version: "1.0.0",
 };
@@ -98,6 +101,7 @@ function publicSettings() {
     maintenance: s.maintenance,
     support_email: s.support_email,
     upi_id: s.upi_id,
+    upi_name: s.upi_name,
     version: s.version,
   };
 }

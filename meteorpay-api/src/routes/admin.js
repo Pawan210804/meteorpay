@@ -915,6 +915,10 @@ router.patch("/settings", requireAuth, requireSuper, (req, res, next) => {
         clean[key] = v.upi(value);
         continue;
       }
+      if (key === "upi_name") {
+        clean[key] = v.str(value, "Payee name", { min: 2, max: 60 });
+        continue;
+      }
       clean[key] = expected === "number" ? Math.round(Number(value)) : value;
     }
     if (!Object.keys(clean).length) throw errors.badRequest("No valid settings supplied.");
