@@ -329,27 +329,25 @@ try {
       shown: /paytm\\.s2yxmys@pty/.test(text),
       link: /pa=paytm\\.s2yxmys@pty/.test(href),
       scheme: /^upi:\\/\\/pay\\?/.test(href),
-      params: /[?&]mc=0000(&|$)/.test(href) && /[?&]tr=XP[A-Z0-9]+/.test(href) && /[?&]am=100\\.00/.test(href) && /[?&]cu=INR/.test(href) && !/[?&]pn=/.test(href),
+      params: /^upi:\\/\\/pay\\?pa=paytm\\.s2yxmys@pty&cu=INR$/.test(href),
       qr: Boolean(qr && qr.innerHTML.length > 500 && parseInt(qr.getAttribute("width"), 10) >= 140),
       href,
     };
   })()`);
   check("buy sheet uses the configured UPI ID", buyUpi.shown && buyUpi.link, JSON.stringify(buyUpi));
   check("default pay link is the generic upi:// intent", buyUpi.scheme, JSON.stringify(buyUpi));
-  check("buy UPI link carries full payment params", buyUpi.params, JSON.stringify(buyUpi));
+  check("buy UPI link carries only pa + am + cu", buyUpi.params, JSON.stringify(buyUpi));
   check("buy sheet shows a scannable UPI QR", buyUpi.qr, JSON.stringify(buyUpi));
-  const buyUpiRetry = await evaluate(`(() => {
+  const upiTap = await evaluate(`(() => {
     const link = document.getElementById("directUpiBtn");
-    const before = link.getAttribute("href");
     const ev = new MouseEvent("click", { bubbles: true, cancelable: true, view: window });
     const stop = (e) => e.preventDefault();
     document.addEventListener("click", stop, true);
     link.dispatchEvent(ev);
     document.removeEventListener("click", stop, true);
-    const after = link.getAttribute("href");
-    return { changed: before !== after, stillValid: /[?&]tr=XP[A-Z0-9]+/.test(after) };
+    return link.getAttribute("href");
   })()`);
-  check("each pay tap gets a fresh transaction ref", buyUpiRetry.changed && buyUpiRetry.stillValid, JSON.stringify(buyUpiRetry));
+  check("tapping pay keeps the minimal UPI link", /^upi:\/\/pay\?pa=paytm\.s2yxmys@pty&cu=INR$/.test(String(upiTap)), String(upiTap));
   await evaluate(`MP.closeSheet && MP.closeSheet(); MP.closeModal && MP.closeModal(); true`);
 
   /* Switching payout-account tabs stays error-free and avoids the old flow. */

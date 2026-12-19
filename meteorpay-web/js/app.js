@@ -509,9 +509,9 @@
     if (typeof qrcode !== "function") { box.parentNode.style.display = "none"; return; }
     try {
       const qr = qrcode(0, "M");
-      qr.addData(MP.getUpiUrl("upi", MP.ui.pendingAmount));
+      qr.addData(`upi://pay?pa=${MP.upiId()}&am=${Number(MP.ui.pendingAmount || 0).toFixed(2)}&cu=INR`);
       qr.make();
-      box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, alt: "Scan to pay with any UPI app" });
+      box.innerHTML = qr.createSvgTag({ cellSize: 5, margin: 2, alt: "Scan to pay with any UPI app" });
     } catch (e) {
       box.parentNode.style.display = "none";
     }
@@ -519,12 +519,9 @@
 
   MP.getUpiUrl = function (app, amount) {
     const pa = MP.upiId();
-    const tn = encodeURIComponent("X Pay Deposit");
-    const am = Number(amount).toFixed(2);
-    const tr = "XP" + Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 1679616).toString(36).toUpperCase().padStart(4, "0");
-    // No pn: the UPI app resolves the payee name from the VPA. A wrong pn fails
-    // NPCI's payee-name check and the payment is declined in every app.
-    const common = `pa=${pa}&mc=0000&tr=${tr}&tn=${tn}&am=${am}&cu=INR`;
+    // Payee only, no amount and no other fields: the UPI app then resolves the
+    // VPA and runs the same flow as typing the UPI ID by hand, which works.
+    const common = `pa=${pa}&cu=INR`;
     switch (app) {
       case "phonepe":
         return `phonepe://pay?${common}`;
@@ -590,8 +587,9 @@
               `).join("")}
             </div>
             <a id="directUpiBtn" class="btn btn-primary btn-block mt10 direct-pay-btn" data-action="open-upi-app" href="${MP.esc(upiUri)}">
-              ${MP.icon("arrowUpRight", 16)} <span>Pay ₹${MP.fmt(amount, 0)} via <b id="directUpiAppName">${selectedAppObj.name}</b></span>
+              ${MP.icon("arrowUpRight", 16)} <span>Pay via <b id="directUpiAppName">${selectedAppObj.name}</b></span>
             </a>
+            <div class="tiny muted center mt8">Enter <b>₹${MP.fmt(amount, 0)}</b> in the UPI app to match this order</div>
           </div>
           <div class="copy-line mb10"><div><div class="cl-label">UPI ID</div><div class="cl-value font-mono">${MP.esc(upi)}</div></div><button type="button" class="copy-btn" data-copy="${MP.esc(upi)}">Copy UPI ID</button></div>
         ` : `
