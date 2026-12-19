@@ -724,6 +724,7 @@ textarea.input:focus { border-color: var(--primary); }
 .wallet-card .w-net { font-size: 12px; font-weight: 800; margin-top: 2px; }
 .wallet-card .w-addr { font-size: 11px; line-height: 1.55; word-break: break-all; margin-top: 10px; opacity: .9; font-weight: 600; }
 .qr-canvas { width: 142px; height: 142px; border-radius: 14px; background: #fff; padding: 8px; }
+.qr-img { display: block; object-fit: contain; }
 .qr-flex { display: flex; align-items: center; gap: 14px; }
 .warn { display: flex; gap: 8px; font-size: 10.5px; color: #b86e00; background: #fff7e6; border-radius: 10px; padding: 9px 10px; line-height: 1.5; }
 

@@ -242,6 +242,30 @@ try {
     check(`screen ${screen} has no JS error`, errors.length === 0, errors.join(" | "));
   }
 
+  /* The recharge screen must show only the Binance QR and no old networks. */
+  errors = [];
+  await evaluate(`MP.go("recharge"); true`);
+  await sleep(600);
+  const recharge = await evaluate(`(() => {
+    const el = document.getElementById("screen");
+    const img = el && el.querySelector('img[src*="binance-qr.jpg"]');
+    const text = (el && el.innerText) || "";
+    return {
+      qr: Boolean(img),
+      loaded: Boolean(img && img.complete && img.naturalWidth > 0),
+      binance: /Binance/.test(text),
+      noOldNetworks: !/TRC20|ERC20|BEP20/.test(text),
+      noNetworkChips: !el.querySelector("[data-network]"),
+    };
+  })()`);
+  check("recharge shows the Binance QR image", recharge.qr && recharge.loaded, JSON.stringify(recharge));
+  check(
+    "recharge offers only Binance",
+    recharge.binance && recharge.noOldNetworks && recharge.noNetworkChips,
+    JSON.stringify(recharge)
+  );
+  check("recharge has no JS error", errors.length === 0, errors.join(" | "));
+
   /* 3. Open the buy + withdraw sheets and the confirm modal. */
   errors = [];
   await evaluate(`MP.go("buy"); true`);

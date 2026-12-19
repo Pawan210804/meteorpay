@@ -4,18 +4,16 @@
   const S = MP.state;
   const A = (p) => "assets/" + p;
 
-  const NETWORKS = {
-    TRC20: { name: "TRON (TRC20)", fee: "1 USDT", time: "1–3 min", addr: "TQm5vXe8dJr3kYpWq7nLb2sHc9aF4uZx6P" },
-    ERC20: { name: "Ethereum (ERC20)", fee: "5 USDT", time: "3–10 min", addr: "0x7A9f3C2e5B8d1A4c6F0e9D2b5C8a1E4f7B3d6C9a" },
-    BEP20: { name: "BNB Chain (BEP20)", fee: "0.8 USDT", time: "1–5 min", addr: "0x3F8a1C4e7B2d5A9c6E0f3D8b1A4c7F2e5B9d6C3a" },
+  /* The only USDT deposit method: the Binance QR (uni-qr link). */
+  const RECHARGE = {
+    label: "Binance",
+    link: "https://app.binance.com/uni-qr/Yarz7tFP",
+    img: "usdt/binance-qr.jpg",
   };
-  MP.NETWORKS = NETWORKS;
 
   /* ---------- recharge ---------- */
   MP.screens.recharge = function () {
     delete MP.ui.uploads.recharge;
-    const net = MP.ui.network || "TRC20";
-    const info = NETWORKS[net];
     const history = S.transactions.filter((t) => t.type === "recharge").slice(0, 3);
     return `<div class="screen-inner">
       ${MP.appbar("Recharge USDT", { sub: "Deposit crypto to your wallet", right: `<button class="icon-btn" data-nav="tutorial" aria-label="Tutorial">${MP.icon("play", 16)}</button>` })}
@@ -26,29 +24,24 @@
             <div class="grow"><div class="ct">Tether USD (USDT)</div><div class="cs">1 USDT ≈ ₹${MP.RATE_USDT}.00 · Secured by blockchain</div></div>
             <span class="chip success">Online</span>
           </div>
-          <div class="divider"></div>
-          <div class="label">Select network</div>
-          <div class="net-chips">
-            ${Object.entries(NETWORKS).map(([k, v]) => `<button class="net-chip ${k === net ? "active" : ""}" data-network="${k}">${k}<small>Fee ${v.fee}</small></button>`).join("")}
-          </div>
         </div>
 
         <div class="wallet-card mt12">
           <div class="row between" style="position:relative;z-index:2">
-            <div><div class="w-label">Deposit address</div><div class="w-net">${MP.esc(info.name)}</div></div>
-            <span class="chip dark">${MP.esc(net)}</span>
+            <div><div class="w-label">USDT deposit</div><div class="w-net">Scan with the Binance app</div></div>
+            <span class="chip dark">${MP.esc(RECHARGE.label)}</span>
           </div>
           <div class="qr-flex mt12" style="position:relative;z-index:2">
-            <canvas class="qr-canvas" width="284" height="284" data-qr="${MP.esc(info.addr)}"></canvas>
+            <img class="qr-canvas qr-img" src="${A(RECHARGE.img)}" width="284" height="284" alt="Binance USDT deposit QR" />
             <div class="grow">
-              <div class="w-addr">${MP.esc(info.addr)}</div>
-              <button class="btn btn-sm btn-white mt12" data-copy="${MP.esc(info.addr)}">${MP.icon("copy", 14)} Copy address</button>
+              <div class="w-addr">Open Binance, tap Scan and point it at this QR to send USDT.</div>
+              <button class="btn btn-sm btn-white mt12" data-copy="${MP.esc(RECHARGE.link)}">${MP.icon("copy", 14)} Copy Binance link</button>
             </div>
           </div>
-          <div class="tiny" style="opacity:.6;margin-top:12px;position:relative;z-index:2">Only send USDT on ${net}. Other assets will be lost.</div>
+          <div class="tiny" style="opacity:.6;margin-top:12px;position:relative;z-index:2">Send only USDT to this Binance QR.</div>
         </div>
 
-        <div class="warn mt12">${MP.icon("alert", 15)}<span>Send only <b>USDT</b> to this address on the <b>${net}</b> network. Minimum deposit 10 USDT.</span></div>
+        <div class="warn mt12">${MP.icon("alert", 15)}<span>Pay only via this <b>Binance</b> QR and upload the payment screenshot. Minimum deposit 10 USDT.</span></div>
 
         <div class="card mt12">
           <label class="label">Amount (USDT)</label>

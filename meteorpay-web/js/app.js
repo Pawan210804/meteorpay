@@ -21,7 +21,6 @@
     obStep: 0,
     authMode: "login",
     payMethod: "upi",
-    network: "TRC20",
     teamTab: 0,
     rankTab: "daily",
     recTab: "all",
@@ -744,13 +743,13 @@
     if (!file) { if (err) err.textContent = "Please upload the payment screenshot."; return; }
     const proof = await proofDataUrl(file);
     if (!proof) { if (err) err.textContent = "Could not read that screenshot. Choose a different image."; return; }
-    const net = MP.ui.network;
+    const net = "BINANCE";
 
     MP.api("/orders/recharge", { method: "POST", body: { amount, network: net, proof } })
       .then((r) => {
         MP.hydrate(r.state);
         delete MP.ui.uploads.recharge;
-        showRechargeSuccess(r.order, amount, net);
+        showRechargeSuccess(r.order, amount, "Binance");
       })
       .catch((e) => {
         if (err) err.textContent = e.message;
@@ -761,10 +760,10 @@
     const bonus = amount >= 500 ? 5000 : amount >= 300 ? 2000 : amount >= 100 ? 500 : 0;
     openModal(successModal(
       "Deposit processing",
-      `Your deposit of <b>${MP.fmt(amount)} USDT</b> on <b>${net}</b> is processing and requires admin approval. The <b>₹${MP.fmt(bonus, 0)} RP bonus</b> will be credited only after approval.`, 
+      `Your deposit of <b>${MP.fmt(amount)} USDT</b> via <b>${net}</b> is processing and requires admin approval. The <b>₹${MP.fmt(bonus, 0)} RP bonus</b> will be credited only after approval.`, 
       `<div class="card-flat mt16" style="text-align:left">
         <div class="kv"><span class="k">Order ID</span><span class="v">${tx.id}</span></div>
-        <div class="kv"><span class="k">Network</span><span class="v">${net}</span></div>
+        <div class="kv"><span class="k">Method</span><span class="v">${net}</span></div>
         <div class="kv"><span class="k">Expected credit</span><span class="v text-green">${MP.fmt(amount)} USDT</span></div>
          <div class="kv"><span class="k">RP bonus</span><span class="v text-green">+ ₹${MP.fmt(bonus, 0)}</span></div>
         <div class="kv"><span class="k">Status</span><span class="v">${MP.statusChip(tx.status || "pending")}</span></div>
@@ -1097,13 +1096,6 @@
     if (pay) {
       MP.ui.payMethod = pay.dataset.pay;
       $$("[data-pay]").forEach((p) => p.classList.toggle("active", p === pay));
-      return;
-    }
-
-    const net = e.target.closest("[data-network]");
-    if (net) {
-      MP.ui.network = net.dataset.network;
-      MP.render(true);
       return;
     }
 

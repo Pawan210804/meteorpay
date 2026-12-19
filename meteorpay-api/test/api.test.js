@@ -340,10 +340,11 @@ test("USDT recharge waits for admin approval, then credits the wallet and RP bon
     "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
   const res = await api("POST", "/api/orders/recharge", {
     token: tokens.user,
-    body: { amount: 100, network: "TRC20", txHash: "abc123def456", proof: proofPng },
+    body: { amount: 100, network: "BINANCE", txHash: "abc123def456", proof: proofPng },
   });
   assert.equal(res.status, 201);
   assert.equal(res.body.order.status, "pending");
+  assert.equal(res.body.order.meta.network, "BINANCE");
   const rechargeDetail = await api("GET", "/api/admin/orders/" + res.body.order.id, { token: await adminToken() });
   assert.equal(rechargeDetail.body.order.proofUrl, proofPng);
 

@@ -279,7 +279,7 @@ function createRecharge(user, { amountUsdt, network, txHash, proof }) {
   const amount = money.toMicro(amountUsdt);
   if (amount < s.min_recharge) throw errors.badRequest(`Minimum deposit is ${s.min_recharge / 1e6} USDT.`);
 
-  const net = ["TRC20", "ERC20", "BEP20"].includes(network) ? network : "TRC20";
+  const net = ["TRC20", "ERC20", "BEP20", "BINANCE"].includes(network) ? network : "TRC20";
   if (txHash) {
     const clean = String(txHash).replace(/\s/g, "");
     if (!/^[A-Za-z0-9]{10,90}$/.test(clean)) throw errors.badRequest("Enter a valid transaction hash.");
