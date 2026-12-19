@@ -503,12 +503,12 @@
 
   MP.getUpiUrl = function (app, amount) {
     const pa = MP.upiId();
-    const pn = encodeURIComponent("X Pay");
     const tn = encodeURIComponent("X Pay Deposit");
     const am = Number(amount).toFixed(2);
     const tr = "XP" + Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 1679616).toString(36).toUpperCase().padStart(4, "0");
-    // NPCI intent params: mc=0000 for P2P and a unique tr/tid, otherwise UPI apps reject the request.
-    const common = `pa=${pa}&pn=${pn}&mc=0000&tid=${tr}&tr=${tr}&tn=${tn}&am=${am}&cu=INR`;
+    // No pn: the UPI app resolves the payee name from the VPA. A wrong pn fails
+    // NPCI's payee-name check and the payment is declined in every app.
+    const common = `pa=${pa}&mc=0000&tid=${tr}&tr=${tr}&tn=${tn}&am=${am}&cu=INR`;
     switch (app) {
       case "phonepe":
         return `phonepe://pay?${common}`;

@@ -327,7 +327,7 @@ try {
     return {
       shown: /paytm\\.s2yxmys@pty/.test(text),
       link: /pa=paytm\\.s2yxmys@pty/.test(href),
-      params: /[?&]mc=0000(&|$)/.test(href) && /[?&]tr=XP[A-Z0-9]+/.test(href) && /[?&]tid=/.test(href) && /[?&]am=100\\.00/.test(href) && /[?&]cu=INR/.test(href),
+      params: /[?&]mc=0000(&|$)/.test(href) && /[?&]tr=XP[A-Z0-9]+/.test(href) && /[?&]tid=/.test(href) && /[?&]am=100\\.00/.test(href) && /[?&]cu=INR/.test(href) && !/[?&]pn=/.test(href),
       href,
     };
   })()`);
