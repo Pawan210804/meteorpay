@@ -107,12 +107,13 @@ router.post("/cards", (req, res, next) => {
       if (!/^\d{6,18}$/.test(number)) throw errors.badRequest("Enter a valid account number.");
       if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) throw errors.badRequest("Enter a valid IFSC code.");
       const r = run(
-        "INSERT INTO cards (user_id, kind, bank, holder, number, ifsc, created_at) VALUES (?,?,?,?,?,?,?)",
+        "INSERT INTO cards (user_id, kind, bank, holder, number, account_no, ifsc, created_at) VALUES (?,?,?,?,?,?,?,?)",
         req.user.id,
         "bank",
         bank,
         holder,
         number.slice(-4),
+        number,
         ifsc,
         Date.now()
       );

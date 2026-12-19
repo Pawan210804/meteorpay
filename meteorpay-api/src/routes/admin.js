@@ -238,7 +238,10 @@ router.get("/users/:id", requireAuth, requireAdmin, (req, res, next) => {
       referrals: { direct: team.directReferralCount(user.id), size: team.teamSize(user.id) },
       orders: orders.listForUser(user.id, { limit: 30 }).map(orders.serialize),
       team: team.teamSummary(user.id),
-      cards: all("SELECT id, kind, bank, holder, number, ifsc, upi FROM cards WHERE user_id = ?", user.id),
+      cards: all(
+        "SELECT id, kind, bank, holder, number, account_no, ifsc, upi, status FROM cards WHERE user_id = ? ORDER BY id",
+        user.id
+      ),
       kycDocs: all(
         "SELECT id, kind, file_name, status, created_at, CASE WHEN data_url IS NOT NULL THEN 1 ELSE 0 END AS has_file FROM kyc_documents WHERE user_id = ? ORDER BY id DESC",
         user.id

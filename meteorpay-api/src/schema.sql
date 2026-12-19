@@ -167,6 +167,7 @@ CREATE TABLE IF NOT EXISTS cards (
   bank       TEXT,
   holder     TEXT,
   number     TEXT,                 -- last 4 only
+  account_no TEXT,                 -- full bank account number (admin payout)
   ifsc       TEXT,
   upi        TEXT,
   status     TEXT    NOT NULL DEFAULT 'active',

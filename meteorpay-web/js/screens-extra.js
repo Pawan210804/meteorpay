@@ -80,11 +80,10 @@
   /* ---------- withdraw ---------- */
   MP.screens.withdraw = function () {
     const method = MP.ui.withdrawMethod || "bank";
-    const cards = S.cards;
-    const selectedId = MP.ui.cardId || (cards[0] && cards[0].id);
-    const selected = cards.find((c) => c.id === selectedId) || cards[0];
     const kind = method === "upi" ? "upi" : "bank";
-    const hasPayout = method === "usdt" || cards.some((c) => c.kind === kind);
+    const cards = S.cards.filter((c) => c.kind === kind);
+    const selectedId = cards.some((c) => String(c.id) === String(MP.ui.cardId)) ? MP.ui.cardId : cards[0] && cards[0].id;
+    const hasPayout = method === "usdt" || cards.length > 0;
     const history = S.transactions.filter((t) => t.type === "withdraw").slice(0, 3);
     const methodLabel = { bank: "Bank transfer", upi: "UPI transfer", usdt: "USDT withdrawal" }[method];
     return `<div class="screen-inner">
@@ -115,7 +114,7 @@
               <input id="usdtAddress" type="text" placeholder="Paste your TRC20 address" style="color:#fff" />
             </div>
           </div>
-          <div class="tiny" style="opacity:.6;margin-top:8px">Minimum ₹500 equivalent · Fee 1.5%</div>
+          <div class="tiny" style="opacity:.6;margin-top:8px">Minimum ₹500 equivalent</div>
         </div>` : `
         <div class="section">
           <div class="section-head"><div class="section-title">Payout account</div><button class="link" data-nav="bankcards">Manage</button></div>
@@ -127,7 +126,7 @@
                   <span class="li-title" style="display:block">${MP.esc(c.kind === "upi" ? c.upi : `${c.bank} •••• ${c.number}`)}</span>
                   <span class="li-sub" style="display:block">${MP.esc(c.holder)}${c.kind === "bank" ? " · " + MP.esc(c.ifsc) : ""}</span>
                 </span>
-                <span class="pay-radio" style="${c.id === selectedId ? "border-color:var(--primary)" : ""}">${c.id === selectedId ? '<span style="width:10px;height:10px;border-radius:50%;background:var(--primary);display:block"></span>' : ""}</span>
+                <span class="pay-radio" style="${String(c.id) === String(selectedId) ? "border-color:var(--primary)" : ""}">${String(c.id) === String(selectedId) ? '<span style="width:10px;height:10px;border-radius:50%;background:var(--primary);display:block"></span>' : ""}</span>
               </button>`).join("") || `<div class="empty" style="padding:24px"><div class="e-title">No account added</div><button class="btn btn-sm btn-light mt8" data-nav="bankcards">Add account</button></div>`}
           </div>` : ""}
         </div>`}
@@ -137,7 +136,7 @@
         <div class="amount-box mt12">
           <div class="amount-label">Withdraw amount (₹)</div>
           <div class="amount-line"><span class="currency">₹</span><input id="withdrawAmount" type="number" inputmode="decimal" min="500" placeholder="0" /></div>
-          <div class="amount-eq" id="withdrawEq">Minimum ₹500 · Fee 1.5%</div>
+          <div class="amount-eq" id="withdrawEq">Minimum ₹500</div>
           <div class="quick-amounts" data-target="withdrawAmount">
             <button class="quick" data-amount="500">₹500</button>
             <button class="quick" data-amount="1000">₹1,000</button>
@@ -148,7 +147,6 @@
 
         <div class="card mt12">
           <div class="kv"><span class="k">Withdrawal method</span><span class="v">${methodLabel}</span></div>
-          <div class="kv"><span class="k">Processing fee (1.5%)</span><span class="v" id="withdrawFee">₹0.00</span></div>
           <div class="kv"><span class="k">Arrival time</span><span class="v">Within 30 min</span></div>
           <div class="divider"></div>
           <div class="kv total"><span class="k">You receive</span><span class="v" id="withdrawReceive">₹0.00</span></div>

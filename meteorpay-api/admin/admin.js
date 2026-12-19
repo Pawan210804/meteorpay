@@ -819,9 +819,11 @@
           ${
             d.cards.length
               ? d.cards
-                  .map(
-                    (c) => `
-            <div class="kv"><span class="k">${esc(c.kind === "upi" ? "UPI" : c.bank)}</span><span class="v mono">${esc(c.kind === "upi" ? c.upi : "****" + c.number)}</span></div>`
+                  .map((c) =>
+                    c.kind === "upi"
+                      ? `<div class="kv"><span class="k">UPI · ${esc(c.holder || "—")}</span><span class="v mono">${esc(c.upi)}${c.status && c.status !== "active" ? " " + badge(c.status) : ""}</span></div>`
+                      : `<div class="kv"><span class="k">${esc(c.bank || "Bank")} · ${esc(c.holder || "—")}</span><span class="v mono">A/c ${esc(c.account_no || "****" + (c.number || ""))}${c.status && c.status !== "active" ? " " + badge(c.status) : ""}</span></div>
+                         <div class="kv"><span class="k">IFSC</span><span class="v mono">${esc(c.ifsc || "—")}</span></div>`
                   )
                   .join("")
               : `<div class="small muted">No payout accounts on file.</div>`
@@ -1281,7 +1283,6 @@
     ["rate_usdt", "USDT rate (paise)", "number"],
     ["buy_bonus_pct", "Buy bonus (%)", "number"],
     ["sell_fee_pct", "Sell fee (%)", "number"],
-    ["withdraw_fee_pct", "Withdraw fee (%)", "number"],
     ["min_buy", "Min buy (paise)", "number"],
     ["max_buy", "Max buy (paise)", "number"],
     ["min_sell", "Min sell (paise)", "number"],

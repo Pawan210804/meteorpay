@@ -104,7 +104,7 @@
 
   MP.screens.bankcards = function () {
     return `<div class="screen-inner">
-      ${MP.appbar("Bank Accounts", { sub: "Payout methods", right: `<button class="icon-btn" data-action="open-addcard" aria-label="Add">${MP.icon("plus", 18)}</button>` })}
+      ${MP.appbar("Bank Accounts", { sub: "Add multiple bank / UPI accounts", right: `<button class="icon-btn" data-action="open-addcard" aria-label="Add">${MP.icon("plus", 18)}</button>` })}
       <div class="page">
         ${S.cards.length ? S.cards.map((c) => c.kind === "bank" ? `
           <div class="bank-card mb12">

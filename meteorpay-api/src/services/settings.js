@@ -7,7 +7,6 @@ const DEFAULTS = {
   rate_usdt: config.rateUsdtPaise, // paise per USDT
   buy_bonus_pct: 3,
   sell_fee_pct: 2,
-  withdraw_fee_pct: 1.5,
 
   min_buy: 10_000, // ₹100
   max_buy: 10_000_000, // ₹1,00,000
@@ -89,7 +88,6 @@ function publicSettings() {
     rate_usdt: s.rate_usdt,
     buy_bonus_pct: s.buy_bonus_pct,
     sell_fee_pct: s.sell_fee_pct,
-    withdraw_fee_pct: s.withdraw_fee_pct,
     min_buy: s.min_buy,
     max_buy: s.max_buy,
     min_sell: s.min_sell,

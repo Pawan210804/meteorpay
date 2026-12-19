@@ -107,6 +107,7 @@ function migrate() {
   // Additive migrations so databases created by older versions keep working.
   ensureColumn("users", "status_reason", "status_reason TEXT");
   ensureColumn("users", "limits", "limits TEXT");
+  ensureColumn("cards", "account_no", "account_no TEXT");
 
   // The leaderboard is now computed from completed trades. Older databases had a
   // separate seed table that is no longer read; drop it if it is still around.

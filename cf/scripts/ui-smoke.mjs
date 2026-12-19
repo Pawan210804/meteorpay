@@ -186,18 +186,24 @@ try {
   await sleep(1500);
   check("customer session loads", await waitUntil("MP.state.loggedIn === true", 12000));
 
-  // A payout account is required before a withdrawal can be started.
-  const cardAdded = await evaluate(`(async () => {
-    const r = await fetch("/api/cards", {
+  // Customers can keep several payout accounts; both must be accepted.
+  const cardsAdded = await evaluate(`(async () => {
+    const post = (body) => fetch("/api/cards", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + MP.token },
-      body: JSON.stringify({ kind: "upi", holder: "UI Smoke", upi: "uismoke@ybl" }),
+      body: JSON.stringify(body),
     });
-    if (!r.ok) return "HTTP " + r.status;
+    const r1 = await post({ kind: "upi", holder: "UI Smoke", upi: "uismoke@ybl" });
+    const r2 = await post({ kind: "bank", bank: "HDFC Bank", holder: "UI Smoke", number: "123456789012", ifsc: "HDFC0001234" });
+    if (!r1.ok || !r2.ok) return "HTTP " + r1.status + "/" + r2.status;
     await MP.refresh();
-    return true;
+    return { cards: MP.state.cards.length, bank: MP.state.cards.some((c) => c.kind === "bank"), upi: MP.state.cards.some((c) => c.kind === "upi") };
   })()`);
-  check("test customer gets a payout account", cardAdded === true, String(cardAdded));
+  check(
+    "test customer can add multiple payout accounts",
+    cardsAdded && cardsAdded.bank && cardsAdded.upi && cardsAdded.cards >= 2,
+    JSON.stringify(cardsAdded)
+  );
 
   const screens = [
     "home",
@@ -265,6 +271,25 @@ try {
     JSON.stringify(recharge)
   );
   check("recharge has no JS error", errors.length === 0, errors.join(" | "));
+
+  /* The withdraw screen must not charge the old 1.5% fee. */
+  errors = [];
+  await evaluate(`MP.ui.withdrawMethod = "bank"; MP.go("withdraw"); true`);
+  await sleep(500);
+  const wd = await evaluate(`(() => {
+    const el = document.getElementById("screen");
+    const text = (el && el.innerText) || "";
+    const input = document.getElementById("withdrawAmount");
+    if (input) { input.value = "1000"; input.dispatchEvent(new Event("input", { bubbles: true })); }
+    return {
+      noFee: !/1\\.5|Processing fee|Fee 1\\.5/.test(text),
+      receive: (document.getElementById("withdrawReceive") || {}).textContent || "",
+      hasReceive: /1,000/.test((document.getElementById("withdrawReceive") || {}).textContent || ""),
+    };
+  })()`);
+  check("withdraw shows no 1.5% fee", wd.noFee, JSON.stringify(wd));
+  check("withdraw full amount is received", wd.hasReceive, JSON.stringify(wd));
+  check("withdraw screen has no JS error", errors.length === 0, errors.join(" | "));
 
   /* 3. Open the buy + withdraw sheets and the confirm modal. */
   errors = [];

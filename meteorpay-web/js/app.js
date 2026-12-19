@@ -782,16 +782,17 @@
 
     let address = "";
     let card = null;
+    const kind = method === "upi" ? "upi" : "bank";
     if (method === "usdt") {
       address = ($("#usdtAddress") || {}).value || "";
       if (address.trim().length < 20) { if (err) err.textContent = "Enter a valid TRC20 wallet address."; return; }
     } else {
-      card = S.cards.find((c) => String(c.id) === String(MP.ui.cardId)) || S.cards[0];
+      card = S.cards.find((c) => String(c.id) === String(MP.ui.cardId) && c.kind === kind) || S.cards.find((c) => c.kind === kind);
       if (!card) { if (err) err.textContent = "Add a payout account first."; return; }
     }
 
-    const fee = amount * 0.015;
-    const net = amount - fee;
+    const fee = 0;
+    const net = amount;
     const label = method === "usdt" ? "USDT" : method === "upi" ? "UPI" : "Bank";
 
     MP.api("/orders/withdraw", {
@@ -811,11 +812,10 @@
     const receive = label === "USDT" ? `${MP.fmt(net / MP.RATE_USDT)} USDT` : `₹${MP.fmt(net)}`;
     openModal(successModal(
       "Withdrawal processing",
-      `Your withdrawal of <b>₹${MP.fmt(amount, 0)}</b> is processing and waiting for admin approval. You will receive <b>${receive}</b> after approval and the 1.5% fee.`,
+      `Your withdrawal of <b>₹${MP.fmt(amount, 0)}</b> is processing and waiting for admin approval. You will receive <b>${receive}</b> after approval.`,
       `<div class="card-flat mt16" style="text-align:left">
         <div class="kv"><span class="k">Order ID</span><span class="v">${tx.id}</span></div>
         <div class="kv"><span class="k">Method</span><span class="v">${label}</span></div>
-        <div class="kv"><span class="k">Fee</span><span class="v">₹${MP.fmt(fee)}</span></div>
         <div class="kv"><span class="k">You receive</span><span class="v text-green">${receive}</span></div>
         <div class="kv"><span class="k">Status</span><span class="v">${MP.statusChip(tx.status || "pending")}</span></div>
       </div>`
@@ -1324,13 +1324,10 @@
     }
     if (id === "withdrawAmount") {
       const v = Number(e.target.value || 0);
-      const fee = v * 0.015;
-      const feeEl = $("#withdrawFee");
       const recEl = $("#withdrawReceive");
-      if (feeEl) feeEl.textContent = `₹${MP.fmt(fee)}`;
       if (recEl) {
-        if (MP.ui.withdrawMethod === "usdt") recEl.textContent = v > 0 ? `${MP.fmt((v - fee) / MP.RATE_USDT)} USDT` : "0.00 USDT";
-        else recEl.textContent = v > 0 ? `₹${MP.fmt(v - fee)}` : "₹0.00";
+        if (MP.ui.withdrawMethod === "usdt") recEl.textContent = v > 0 ? `${MP.fmt(v / MP.RATE_USDT)} USDT` : "0.00 USDT";
+        else recEl.textContent = v > 0 ? `₹${MP.fmt(v)}` : "₹0.00";
       }
       $$(".quick", e.target.closest(".amount-box")).forEach((b) => b.classList.toggle("active", Number(b.dataset.amount) === v));
     }

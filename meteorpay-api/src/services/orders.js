@@ -342,11 +342,15 @@ function createWithdraw(user, { amountRupees, method, cardId, address }) {
     } else {
       if (cardId) card = get("SELECT * FROM cards WHERE id = ? AND user_id = ?", cardId, user.id);
       if (!card) throw errors.badRequest("Add a payout account first.");
-      payoutRef = card.kind === "upi" ? card.upi : `${card.bank} ****${card.number}`;
+      // Admins pay by hand, so the full account details must reach the approval screen.
+      payoutRef =
+        card.kind === "upi"
+          ? `${card.holder} · ${card.upi}`
+          : `${card.holder} · ${card.bank} A/c ${card.account_no || "****" + card.number} · IFSC ${card.ifsc}`;
     }
 
-    const fee = money.pct(amount, s.withdraw_fee_pct);
-    const net = amount - fee;
+    const fee = 0;
+    const net = amount;
 
     const order = createOrder({
       userId: user.id,

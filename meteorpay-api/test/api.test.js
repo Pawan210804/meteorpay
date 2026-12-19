@@ -427,6 +427,54 @@ test("a payout account is required for bank and UPI withdrawals", async () => {
   assert.match(res.body.error.message, /payout account/i);
 });
 
+test("withdrawals have no fee and admin sees full payout account details", async () => {
+  const added = await api("POST", "/api/cards", {
+    token: tokens.user,
+    body: {
+      kind: "bank",
+      bank: "HDFC Bank",
+      holder: "Test Customer",
+      number: "123456789012",
+      ifsc: "HDFC0001234",
+    },
+  });
+  assert.equal(added.status, 201);
+  assert.equal(added.body.card.number, "9012");
+
+  const upi = await api("POST", "/api/cards", {
+    token: tokens.user,
+    body: { kind: "upi", holder: "Test Customer", upi: "test.customer@ybl" },
+  });
+  assert.equal(upi.status, 201);
+
+  const me = (await api("GET", "/api/state", { token: tokens.user })).body.state;
+  assert.ok(me.cards.filter((c) => c.kind === "bank").length >= 1);
+  assert.ok(me.cards.filter((c) => c.kind === "upi").length >= 2, "customer can keep several accounts");
+
+  const adminDetail = await api("GET", `/api/admin/users/${me.user.id}`, { token: await adminToken() });
+  assert.equal(adminDetail.status, 200);
+  const adminBank = adminDetail.body.cards.find((c) => c.kind === "bank" && c.account_no === "123456789012");
+  assert.ok(adminBank, "admin sees the full account number");
+  assert.equal(adminBank.ifsc, "HDFC0001234");
+  assert.equal(adminBank.holder, "Test Customer");
+
+  const res = await api("POST", "/api/orders/withdraw", {
+    token: tokens.user,
+    body: { amount: 500, method: "bank", cardId: added.body.card.id },
+  });
+  assert.equal(res.status, 201);
+  assert.equal(res.body.order.meta.fee, 0);
+  assert.equal(res.body.order.meta.net, 500);
+  assert.match(res.body.order.meta.ref, /123456789012/);
+  assert.match(res.body.order.meta.ref, /HDFC0001234/);
+  assert.match(res.body.order.meta.ref, /Test Customer/);
+  const rejected = await api("POST", `/api/admin/orders/${res.body.order.id}/reject`, {
+    token: await adminToken(),
+    body: { reason: "test cleanup" },
+  });
+  assert.equal(rejected.status, 200);
+});
+
 /* ---------------- rewards ---------------- */
 
 test("newcomer reward can be claimed once per day", async () => {
