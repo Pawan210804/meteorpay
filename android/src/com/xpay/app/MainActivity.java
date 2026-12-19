@@ -435,6 +435,10 @@ public class MainActivity extends Activity {
             Intent intent = "intent".equalsIgnoreCase(uri.getScheme())
                     ? Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME)
                     : new Intent(Intent.ACTION_VIEW, uri);
+            // Same categories a browser adds: UPI apps only treat an external
+            // intent as a payable link when it is browsable + default.
+            intent.addCategory(Intent.CATEGORY_BROWSABLE);
+            intent.addCategory(Intent.CATEGORY_DEFAULT);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(intent);
         } catch (Exception ignored) {
