@@ -329,14 +329,14 @@ try {
       shown: /paytm\\.s2yxmys@pty/.test(text),
       link: /pa=paytm\\.s2yxmys@pty/.test(href),
       scheme: /^upi:\\/\\/pay\\?/.test(href),
-      params: /^upi:\\/\\/pay\\?pa=paytm\\.s2yxmys@pty&cu=INR$/.test(href),
+      params: /^upi:\\/\\/pay\\?pa=paytm\\.s2yxmys@pty&am=100\\.00&cu=INR$/.test(href),
       qr: Boolean(qr && qr.innerHTML.length > 500 && parseInt(qr.getAttribute("width"), 10) >= 140),
       href,
     };
   })()`);
   check("buy sheet uses the configured UPI ID", buyUpi.shown && buyUpi.link, JSON.stringify(buyUpi));
   check("default pay link is the generic upi:// intent", buyUpi.scheme, JSON.stringify(buyUpi));
-  check("buy UPI link carries only pa + am + cu", buyUpi.params, JSON.stringify(buyUpi));
+  check("buy UPI link is the same pa + am + cu URI as the QR", buyUpi.params, JSON.stringify(buyUpi));
   check("buy sheet shows a scannable UPI QR", buyUpi.qr, JSON.stringify(buyUpi));
   const upiTap = await evaluate(`(() => {
     const link = document.getElementById("directUpiBtn");
@@ -347,7 +347,7 @@ try {
     document.removeEventListener("click", stop, true);
     return link.getAttribute("href");
   })()`);
-  check("tapping pay keeps the minimal UPI link", /^upi:\/\/pay\?pa=paytm\.s2yxmys@pty&cu=INR$/.test(String(upiTap)), String(upiTap));
+  check("tapping pay keeps the same prefilled UPI link", /^upi:\/\/pay\?pa=paytm\.s2yxmys@pty&am=100\.00&cu=INR$/.test(String(upiTap)), String(upiTap));
   await evaluate(`MP.closeSheet && MP.closeSheet(); MP.closeModal && MP.closeModal(); true`);
 
   /* Switching payout-account tabs stays error-free and avoids the old flow. */

@@ -509,7 +509,7 @@
     if (typeof qrcode !== "function") { box.parentNode.style.display = "none"; return; }
     try {
       const qr = qrcode(0, "M");
-      qr.addData(`upi://pay?pa=${MP.upiId()}&am=${Number(MP.ui.pendingAmount || 0).toFixed(2)}&cu=INR`);
+      qr.addData(MP.getUpiUrl("upi", MP.ui.pendingAmount));
       qr.make();
       box.innerHTML = qr.createSvgTag({ cellSize: 5, margin: 2, alt: "Scan to pay with any UPI app" });
     } catch (e) {
@@ -519,9 +519,10 @@
 
   MP.getUpiUrl = function (app, amount) {
     const pa = MP.upiId();
-    // Payee only, no amount and no other fields: the UPI app then resolves the
-    // VPA and runs the same flow as typing the UPI ID by hand, which works.
-    const common = `pa=${pa}&cu=INR`;
+    // Same minimal URI as the QR: payee + amount. Apps resolve the payee name
+    // from the VPA themselves, so pn is omitted and cannot mismatch.
+    const amt = Number(amount);
+    const common = `pa=${pa}${amt > 0 ? `&am=${amt.toFixed(2)}` : ""}&cu=INR`;
     switch (app) {
       case "phonepe":
         return `phonepe://pay?${common}`;
