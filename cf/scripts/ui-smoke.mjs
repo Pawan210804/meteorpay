@@ -114,16 +114,22 @@ try {
   cdp = new CDP(ws);
 
   let errors = [];
+  // Ignore browser-extension noise (Edge injects content scripts on navigation).
+  const extensionNoise = (url, text) =>
+    /^chrome-extension:\/\//.test(url || "") || /chrome-extension:\/\/|runtime\.lastError/.test(text || "");
   cdp.on((msg) => {
     if (msg.method === "Runtime.exceptionThrown") {
       const d = msg.params.exceptionDetails;
+      if (extensionNoise(d.url, d.text)) return;
       errors.push(
         `${d.text}${d.exception && d.exception.description ? ": " + d.exception.description.split("\n")[0] : ""}`
       );
     } else if (msg.method === "Runtime.consoleAPICalled" && msg.params.type === "error") {
-      errors.push(msg.params.args.map((a) => a.value || a.description || "").join(" "));
+      const text = msg.params.args.map((a) => a.value || a.description || "").join(" ");
+      if (!extensionNoise("", text)) errors.push(text);
     } else if (msg.method === "Log.entryAdded" && msg.params.entry.level === "error") {
-      errors.push(msg.params.entry.text);
+      const entry = msg.params.entry;
+      if (!extensionNoise(entry.url, entry.text)) errors.push(entry.text);
     }
   });
 
@@ -322,32 +328,19 @@ try {
   check("buy flow has no JS error", errors.length === 0, errors.join(" | "));
   const buyUpi = await evaluate(`(() => {
     const text = (document.getElementById("sheetRoot") || {}).innerText || "";
-    const link = document.getElementById("directUpiBtn");
-    const href = (link && link.getAttribute("href")) || "";
     const qr = document.querySelector("#upiQrBox svg");
     return {
       shown: /paytm\\.s2yxmys@pty/.test(text),
-      link: /pa=paytm\\.s2yxmys@pty/.test(href),
-      scheme: /^upi:\\/\\/pay\\?/.test(href),
-      params: /^upi:\\/\\/pay\\?pa=paytm\\.s2yxmys@pty&pn=Vishal&am=100\\.00&cu=INR$/.test(href),
+      payee: /Vishal/.test(text),
+      noDeepLink: !document.querySelector("#directUpiBtn, .upi-app-grid, .upi-app-btn"),
       qr: Boolean(qr && qr.innerHTML.length > 500 && parseInt(qr.getAttribute("width"), 10) >= 140),
-      href,
+      copy: /Copy UPI ID/.test(text),
     };
   })()`);
-  check("buy sheet uses the configured UPI ID", buyUpi.shown && buyUpi.link, JSON.stringify(buyUpi));
-  check("default pay link is the generic upi:// intent", buyUpi.scheme, JSON.stringify(buyUpi));
-  check("buy UPI link is the standard pa + pn + am + cu URI", buyUpi.params, JSON.stringify(buyUpi));
-  check("buy sheet shows a scannable UPI QR", buyUpi.qr, JSON.stringify(buyUpi));
-  const upiTap = await evaluate(`(() => {
-    const link = document.getElementById("directUpiBtn");
-    const ev = new MouseEvent("click", { bubbles: true, cancelable: true, view: window });
-    const stop = (e) => e.preventDefault();
-    document.addEventListener("click", stop, true);
-    link.dispatchEvent(ev);
-    document.removeEventListener("click", stop, true);
-    return link.getAttribute("href");
-  })()`);
-  check("tapping pay keeps the same prefilled UPI link", /^upi:\/\/pay\?pa=paytm\.s2yxmys@pty&pn=Vishal&am=100\.00&cu=INR$/.test(String(upiTap)), String(upiTap));
+  check("buy sheet uses the configured UPI ID and payee name", buyUpi.shown && buyUpi.payee, JSON.stringify(buyUpi));
+  check("buy sheet has no deep link buttons", buyUpi.noDeepLink, JSON.stringify(buyUpi));
+  check("buy sheet shows a scannable QR fallback", buyUpi.qr, JSON.stringify(buyUpi));
+  check("buy sheet keeps Copy UPI ID", buyUpi.copy, JSON.stringify(buyUpi));
   await evaluate(`MP.closeSheet && MP.closeSheet(); MP.closeModal && MP.closeModal(); true`);
 
   /* Switching payout-account tabs stays error-free and avoids the old flow. */
@@ -430,11 +423,20 @@ try {
       const upiField = await evaluate(`(() => {
         const i = document.querySelector('[data-setting="upi_id"]');
         const n = document.querySelector('[data-setting="upi_name"]');
-        return { exists: Boolean(i), value: i ? i.value : "", name: n ? n.value : "" };
+        const q = document.querySelector('[data-setting="buy_qr"]');
+        return {
+          exists: Boolean(i),
+          value: i ? i.value : "",
+          name: n ? n.value : "",
+          qrSetting: q ? q.value : null,
+          qrFile: Boolean(document.getElementById("buyQrFile")),
+          qrPreview: Boolean(document.getElementById("buyQrPreview")),
+        };
       })()`);
       check(
-        "admin settings has the UPI ID and payee name fields",
-        upiField.exists && upiField.value === "paytm.s2yxmys@pty" && upiField.name === "Vishal" && errors.length === 0,
+        "admin settings has the UPI ID, payee name and buy QR fields",
+        upiField.exists && upiField.value === "paytm.s2yxmys@pty" && upiField.name === "Vishal" &&
+          upiField.qrSetting === "" && upiField.qrFile && upiField.qrPreview && errors.length === 0,
         JSON.stringify({ upiField, errors })
       );
 
@@ -479,6 +481,64 @@ try {
         JSON.stringify({ payoutModal, errors })
       );
       await evaluate(`document.querySelector('[data-act="modal-close"]').click(); true`);
+
+      errors = [];
+      await evaluate(`document.querySelector('[data-act="nav"][data-view="settings"]').click(); true`);
+      await sleep(500);
+      const onePixelPng =
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+      const qrSaved = await evaluate(`(async () => {
+        const hidden = document.querySelector('[data-setting="buy_qr"]');
+        if (!hidden) return "no hidden input";
+        hidden.value = ${JSON.stringify(onePixelPng)};
+        const img = document.getElementById("buyQrPreview");
+        if (img) { img.src = hidden.value; img.style.display = "block"; }
+        document.querySelector('[data-act="save-settings"]').click();
+        for (let i = 0; i < 50; i++) {
+          await new Promise((r) => setTimeout(r, 100));
+          const t = [...document.querySelectorAll(".toast")].map((x) => x.textContent).join("|");
+          if (/Settings saved/.test(t)) return "saved";
+          if (/error|invalid|too large/i.test(t)) return "toast: " + t;
+        }
+        return "timeout";
+      })()`);
+      check(
+        "admin can save a buy QR image",
+        qrSaved === "saved" && errors.length === 0,
+        JSON.stringify({ qrSaved, errors })
+      );
+
+      /* Customer app picks up the uploaded QR instead of the generated fallback. */
+      errors = [];
+      await goto(`${base}/`);
+      check("app boots after admin QR save", await waitUntil("Boolean(window.MP && MP.screens)"));
+      await evaluate(`localStorage.setItem("mp_token", ${JSON.stringify(token)}); location.reload(); true`);
+      await sleep(1500);
+      check("customer session loads after QR save", await waitUntil("MP.state.loggedIn === true", 12000));
+      await evaluate(`MP.go("buy"); true`);
+      await sleep(250);
+      const customQr = await evaluate(`(() => {
+        const btn = document.querySelector('[data-action="buy-submit"]');
+        if (!btn) return { err: "no buy button" };
+        const amount = document.getElementById("buyAmount");
+        if (amount) amount.value = "100";
+        document.querySelectorAll("[data-tier]").forEach((b) => b.click());
+        btn.click();
+        return { opened: Boolean(document.querySelector(".sheet, .modal")) };
+      })()`);
+      await sleep(400);
+      const uploaded = await evaluate(`(() => {
+        const img = document.querySelector("#upiQrBox img");
+        return {
+          src: img ? img.getAttribute("src") : "",
+          noDeepLink: !document.getElementById("directUpiBtn"),
+        };
+      })()`);
+      check(
+        "buy sheet shows the admin-uploaded QR",
+        customQr.opened === true && uploaded.src === onePixelPng && uploaded.noDeepLink && errors.length === 0,
+        JSON.stringify({ customQr, uploaded: { src: uploaded.src.slice(0, 40), noDeepLink: uploaded.noDeepLink }, errors })
+      );
     }
   } else {
     results.push({ name: "admin checks", ok: true, detail: "skipped (no --admin-phone/--admin-pass)" });

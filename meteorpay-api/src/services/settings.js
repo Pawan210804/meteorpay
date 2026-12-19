@@ -37,6 +37,9 @@ const DEFAULTS = {
   // Must match the account holder name registered on upi_id: UPI apps and
   // NPCI check the payee name sent in an intent, and a wrong name fails payment.
   upi_name: "Vishal",
+  // Account holder's own UPI QR image (data URL), uploaded from the admin
+  // panel. Empty = auto-generate a payee-only QR from upi_id + upi_name.
+  buy_qr: "",
   brand: "X Pay",
   version: "1.0.0",
 };
@@ -102,6 +105,7 @@ function publicSettings() {
     support_email: s.support_email,
     upi_id: s.upi_id,
     upi_name: s.upi_name,
+    buy_qr: s.buy_qr || "",
     version: s.version,
   };
 }

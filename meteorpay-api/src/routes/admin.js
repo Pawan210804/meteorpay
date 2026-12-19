@@ -919,6 +919,15 @@ router.patch("/settings", requireAuth, requireSuper, (req, res, next) => {
         clean[key] = v.str(value, "Payee name", { min: 2, max: 60 });
         continue;
       }
+      if (key === "buy_qr") {
+        const qr = String(value || "");
+        if (qr && !/^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/.test(qr)) {
+          throw errors.badRequest("Buy QR must be a PNG, JPG or WebP image.");
+        }
+        if (qr.length > 1_500_000) throw errors.badRequest("Buy QR image is too large.");
+        clean[key] = qr;
+        continue;
+      }
       clean[key] = expected === "number" ? Math.round(Number(value)) : value;
     }
     if (!Object.keys(clean).length) throw errors.badRequest("No valid settings supplied.");

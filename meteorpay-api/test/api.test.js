@@ -626,13 +626,29 @@ test("admin settings update is persisted and validated", async () => {
   });
   assert.equal(badName.status, 400);
 
+  const tinyPng = "data:image/png;base64,iVBORw0KGgo=";
+  const qr = await api("PATCH", "/api/admin/settings", {
+    token: tokens.admin,
+    body: { buy_qr: tinyPng },
+  });
+  assert.equal(qr.status, 200);
+  assert.equal(qr.body.settings.buy_qr, tinyPng);
+  const cfgQr = await api("GET", "/api/config", { token: tokens.user });
+  assert.equal(cfgQr.body.buy_qr, tinyPng);
+  const badQr = await api("PATCH", "/api/admin/settings", {
+    token: tokens.admin,
+    body: { buy_qr: "javascript:alert(1)" },
+  });
+  assert.equal(badQr.status, 400);
+
   const reset = await api("PATCH", "/api/admin/settings", {
     token: tokens.admin,
-    body: { upi_id: "paytm.s2yxmys@pty", upi_name: "Vishal" },
+    body: { upi_id: "paytm.s2yxmys@pty", upi_name: "Vishal", buy_qr: "" },
   });
   assert.equal(reset.status, 200);
   assert.equal(reset.body.settings.upi_id, "paytm.s2yxmys@pty");
   assert.equal(reset.body.settings.upi_name, "Vishal");
+  assert.equal(reset.body.settings.buy_qr, "");
 });
 
 test("maker-checker blocks a single admin approving their own adjustment", async () => {

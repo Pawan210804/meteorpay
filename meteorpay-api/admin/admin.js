@@ -1351,6 +1351,23 @@
         </div>
 
         <div class="divider"></div>
+        <div class="field">
+          <label>Buy payment QR (account holder's own UPI QR)</label>
+          <div class="row" style="gap:14px;align-items:flex-start;flex-wrap:wrap">
+            <div style="width:130px;height:130px;border:1px solid #e3e6ef;border-radius:10px;display:flex;align-items:center;justify-content:center;background:#fff;overflow:hidden">
+              <img id="buyQrPreview" alt="Buy QR" src="${esc(s.buy_qr || "")}" style="max-width:100%;max-height:100%;${s.buy_qr ? "" : "display:none"}" />
+              <span id="buyQrEmpty" class="small muted" style="${s.buy_qr ? "display:none" : ""}">No QR uploaded</span>
+            </div>
+            <div class="grow" style="min-width:240px;max-width:520px">
+              <input type="hidden" data-setting="buy_qr" value="${esc(s.buy_qr || "")}" />
+              <input id="buyQrFile" type="file" accept="image/png,image/jpeg,image/webp" class="input" style="padding:6px" />
+              <div class="small muted mt8">Upload the receiving account's own UPI QR (from Paytm/PhonePe/GPay "Receive money"). Customers scan it and enter the amount in their UPI app. Leave empty to auto-generate from the UPI ID.</div>
+              <button type="button" class="btn sm mt8" data-act="clear-buy-qr">Remove uploaded QR</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
         <div class="small muted">
           Daily newcomer rewards: ₹${s.daily_rewards.map((v) => v / 100).join(" · ₹")} ·
           Invite milestones: ${s.invite_milestones.map((m) => m.count + "→₹" + m.amount / 100).join(", ")}
@@ -1501,6 +1518,41 @@
   }
 
   /* ---------------- actions ---------------- */
+  /** Read an image file and downscale it to a QR-sized PNG data URL. */
+  function qrDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      if (!/^image\//.test(file.type || "")) {
+        reject(new Error("Choose a PNG, JPG or WebP image."));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Could not read that image."));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("Could not read that image."));
+        img.onload = () => {
+          try {
+            const scale = Math.min(1, 720 / Math.max(img.width, img.height));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#fff";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            const out = canvas.toDataURL("image/png");
+            if (out.length > 1_400_000) reject(new Error("QR image is too large. Crop it to just the QR and try again."));
+            else resolve(out);
+          } catch (err) {
+            reject(err);
+          }
+        };
+        img.src = String(reader.result || "");
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   document.addEventListener("click", async (e) => {
     const el = e.target.closest("[data-act]");
     if (!el) return;
@@ -2131,6 +2183,17 @@
       return render();
     }
 
+    if (act === "clear-buy-qr") {
+      const hidden = document.querySelector('[data-setting="buy_qr"]');
+      if (hidden) hidden.value = "";
+      const img = document.getElementById("buyQrPreview");
+      if (img) { img.removeAttribute("src"); img.style.display = "none"; }
+      const empty = document.getElementById("buyQrEmpty");
+      if (empty) empty.style.display = "";
+      toast("QR removed — press Save changes");
+      return;
+    }
+
     if (act === "save-settings") {
       const patch = {};
       document.querySelectorAll("[data-setting]").forEach((input) => {
@@ -2148,6 +2211,27 @@
         toast(err.message, true);
       }
       return render();
+    }
+  });
+
+  /* ---------------- file inputs ---------------- */
+  document.addEventListener("change", async (e) => {
+    const input = e.target;
+    if (!input || input.id !== "buyQrFile") return;
+    const file = input.files && input.files[0];
+    if (!file) return;
+    try {
+      const dataUrl = await qrDataUrl(file);
+      const hidden = document.querySelector('[data-setting="buy_qr"]');
+      if (hidden) hidden.value = dataUrl;
+      const img = document.getElementById("buyQrPreview");
+      if (img) { img.src = dataUrl; img.style.display = "block"; }
+      const empty = document.getElementById("buyQrEmpty");
+      if (empty) empty.style.display = "none";
+      toast("QR selected — press Save changes");
+    } catch (err) {
+      input.value = "";
+      toast(err.message, true);
     }
   });
 
