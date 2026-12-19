@@ -503,6 +503,20 @@
     return (MP.state && MP.state.config && MP.state.config.upi_id) || "paytm.s2yxmys@pty";
   };
 
+  function renderUpiQr() {
+    const box = $("#upiQrBox");
+    if (!box) return;
+    if (typeof qrcode !== "function") { box.parentNode.style.display = "none"; return; }
+    try {
+      const qr = qrcode(0, "M");
+      qr.addData(MP.getUpiUrl("upi", MP.ui.pendingAmount));
+      qr.make();
+      box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, alt: "Scan to pay with any UPI app" });
+    } catch (e) {
+      box.parentNode.style.display = "none";
+    }
+  }
+
   MP.getUpiUrl = function (app, amount) {
     const pa = MP.upiId();
     const tn = encodeURIComponent("X Pay Deposit");
@@ -560,6 +574,12 @@
         </div>
         ${method === "upi" ? `
           <div class="upi-pay-box mb12">
+            <div style="display:inline-block;background:#fff;padding:8px;border-radius:14px;line-height:0" id="upiQrWrap">
+              <div id="upiQrBox" role="img" aria-label="UPI payment QR"></div>
+            </div>
+            <div class="tiny muted center mt8">Scan this QR with any UPI app, or pay with one of the buttons below</div>
+          </div>
+          <div class="upi-pay-box mb12">
             <div class="upi-apps-label mb8">Select UPI app to pay directly:</div>
             <div class="upi-app-grid">
               ${UPI_APPS.map((a) => `
@@ -593,6 +613,7 @@
         <div class="tiny muted center mt8">Secured by X Pay · never share your OTP</div>
       `,
     }));
+    renderUpiQr();
   }
 
   function proofDataUrl(file) {

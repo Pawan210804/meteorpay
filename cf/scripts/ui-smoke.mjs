@@ -324,17 +324,20 @@ try {
     const text = (document.getElementById("sheetRoot") || {}).innerText || "";
     const link = document.getElementById("directUpiBtn");
     const href = (link && link.getAttribute("href")) || "";
+    const qr = document.querySelector("#upiQrBox svg");
     return {
       shown: /paytm\\.s2yxmys@pty/.test(text),
       link: /pa=paytm\\.s2yxmys@pty/.test(href),
       scheme: /^upi:\\/\\/pay\\?/.test(href),
       params: /[?&]mc=0000(&|$)/.test(href) && /[?&]tr=XP[A-Z0-9]+/.test(href) && /[?&]am=100\\.00/.test(href) && /[?&]cu=INR/.test(href) && !/[?&]pn=/.test(href),
+      qr: Boolean(qr && qr.innerHTML.length > 500 && parseInt(qr.getAttribute("width"), 10) >= 140),
       href,
     };
   })()`);
   check("buy sheet uses the configured UPI ID", buyUpi.shown && buyUpi.link, JSON.stringify(buyUpi));
   check("default pay link is the generic upi:// intent", buyUpi.scheme, JSON.stringify(buyUpi));
   check("buy UPI link carries full payment params", buyUpi.params, JSON.stringify(buyUpi));
+  check("buy sheet shows a scannable UPI QR", buyUpi.qr, JSON.stringify(buyUpi));
   const buyUpiRetry = await evaluate(`(() => {
     const link = document.getElementById("directUpiBtn");
     const before = link.getAttribute("href");
