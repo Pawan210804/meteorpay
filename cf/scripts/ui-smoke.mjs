@@ -493,6 +493,11 @@ try {
         const hidden = document.querySelector('[data-setting="buy_qr"]');
         if (!hidden) return "no hidden input";
         hidden.value = ${JSON.stringify(onePixelPng)};
+        const upi = document.querySelector('[data-setting="upi_id"]');
+        const name = document.querySelector('[data-setting="upi_name"]');
+        if (!upi || !name) return "no UPI fields";
+        upi.value = "updated.payee@ybl";
+        name.value = "Updated Payee";
         const img = document.getElementById("buyQrPreview");
         if (img) { img.src = hidden.value; img.style.display = "block"; }
         document.querySelector('[data-act="save-settings"]').click();
@@ -505,7 +510,7 @@ try {
         return "timeout";
       })()`);
       check(
-        "admin can save a buy QR image",
+        "admin can save UPI ID, payee name and buy QR",
         qrSaved === "saved" && errors.length === 0,
         JSON.stringify({ qrSaved, errors })
       );
@@ -531,15 +536,19 @@ try {
       await sleep(400);
       const uploaded = await evaluate(`(() => {
         const img = document.querySelector("#upiQrBox img");
+        const text = (document.getElementById("sheetRoot") || {}).innerText || "";
         return {
           src: img ? img.getAttribute("src") : "",
           noDeepLink: !document.getElementById("directUpiBtn"),
+          upiShown: /updated\\.payee@ybl/.test(text),
+          payeeShown: /Updated Payee/.test(text),
         };
       })()`);
       check(
-        "buy sheet shows the admin-uploaded QR",
-        customQr.opened === true && uploaded.src === onePixelPng && uploaded.noDeepLink && errors.length === 0,
-        JSON.stringify({ customQr, uploaded: { src: uploaded.src.slice(0, 40), noDeepLink: uploaded.noDeepLink }, errors })
+        "buy sheet shows the admin-updated UPI ID, payee name and QR",
+        customQr.opened === true && uploaded.src === onePixelPng && uploaded.noDeepLink &&
+          uploaded.upiShown && uploaded.payeeShown && errors.length === 0,
+        JSON.stringify({ customQr, uploaded: { src: uploaded.src.slice(0, 40), noDeepLink: uploaded.noDeepLink, upiShown: uploaded.upiShown, payeeShown: uploaded.payeeShown }, errors })
       );
     }
   } else {
