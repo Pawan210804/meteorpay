@@ -31,7 +31,7 @@
     payTimer: null,
     bannerTimer: null,
     splashTimer: null,
-    selectedUpiApp: "phonepe",
+    selectedUpiApp: "upi",
   };
 
   /* ---------------- toast ---------------- */
@@ -477,12 +477,14 @@
   }
 
   /* ---------------- buy flow ---------------- */
+  // Generic upi://pay first: the app chosen by the OS handles it exactly like a
+  // scanned QR, which is the flow that works. App-specific schemes fail on some builds.
   const UPI_APPS = [
+    { id: "upi", name: "Any UPI app", short: "UPI", cls: "anyupi" },
+    { id: "paytm", name: "Paytm", short: "Paytm", cls: "paytm" },
     { id: "phonepe", name: "PhonePe", short: "Pe", cls: "phonepe" },
     { id: "gpay", name: "Google Pay", short: "G", cls: "gpay" },
-    { id: "paytm", name: "Paytm", short: "Paytm", cls: "paytm" },
     { id: "bhim", name: "BHIM", short: "BHIM", cls: "bhim" },
-    { id: "upi", name: "Other UPI", short: "UPI", cls: "anyupi" },
   ];
   MP.UPI_APPS = UPI_APPS;
 
@@ -508,7 +510,7 @@
     const tr = "XP" + Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 1679616).toString(36).toUpperCase().padStart(4, "0");
     // No pn: the UPI app resolves the payee name from the VPA. A wrong pn fails
     // NPCI's payee-name check and the payment is declined in every app.
-    const common = `pa=${pa}&mc=0000&tid=${tr}&tr=${tr}&tn=${tn}&am=${am}&cu=INR`;
+    const common = `pa=${pa}&mc=0000&tr=${tr}&tn=${tn}&am=${am}&cu=INR`;
     switch (app) {
       case "phonepe":
         return `phonepe://pay?${common}`;
@@ -543,7 +545,7 @@
     const upi = MP.upiId();
     const acct = "5021 4478 9902 1145";
     const ifsc = "HDFC0002451";
-    const selectedApp = MP.ui.selectedUpiApp || "phonepe";
+    const selectedApp = MP.ui.selectedUpiApp || "upi";
     const selectedAppObj = UPI_APPS.find((a) => a.id === selectedApp) || UPI_APPS[0];
     const upiUri = MP.getUpiUrl(selectedApp, amount);
     delete MP.ui.uploads.pay;
@@ -1034,7 +1036,7 @@
     // Fresh transaction ref on every tap so retries are not treated as duplicates.
     const payLink = e.target.closest("#directUpiBtn");
     if (payLink) {
-      payLink.href = MP.getUpiUrl(MP.ui.selectedUpiApp || "phonepe", MP.ui.pendingAmount);
+      payLink.href = MP.getUpiUrl(MP.ui.selectedUpiApp || "upi", MP.ui.pendingAmount);
       return;
     }
 
@@ -1115,7 +1117,7 @@
       case "buy-submit": buySubmit(); break;
       case "confirm-buy": confirmBuy(); break;
       case "select-upi-app": {
-        const appId = actionEl.dataset.app || "phonepe";
+        const appId = actionEl.dataset.app || "upi";
         MP.ui.selectedUpiApp = appId;
         const amount = MP.ui.pendingAmount;
         const appObj = UPI_APPS.find((a) => a.id === appId) || UPI_APPS[0];

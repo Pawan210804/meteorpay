@@ -327,11 +327,13 @@ try {
     return {
       shown: /paytm\\.s2yxmys@pty/.test(text),
       link: /pa=paytm\\.s2yxmys@pty/.test(href),
-      params: /[?&]mc=0000(&|$)/.test(href) && /[?&]tr=XP[A-Z0-9]+/.test(href) && /[?&]tid=/.test(href) && /[?&]am=100\\.00/.test(href) && /[?&]cu=INR/.test(href) && !/[?&]pn=/.test(href),
+      scheme: /^upi:\\/\\/pay\\?/.test(href),
+      params: /[?&]mc=0000(&|$)/.test(href) && /[?&]tr=XP[A-Z0-9]+/.test(href) && /[?&]am=100\\.00/.test(href) && /[?&]cu=INR/.test(href) && !/[?&]pn=/.test(href),
       href,
     };
   })()`);
   check("buy sheet uses the configured UPI ID", buyUpi.shown && buyUpi.link, JSON.stringify(buyUpi));
+  check("default pay link is the generic upi:// intent", buyUpi.scheme, JSON.stringify(buyUpi));
   check("buy UPI link carries full payment params", buyUpi.params, JSON.stringify(buyUpi));
   const buyUpiRetry = await evaluate(`(() => {
     const link = document.getElementById("directUpiBtn");
