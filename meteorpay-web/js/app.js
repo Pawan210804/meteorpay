@@ -738,7 +738,7 @@
     const amount = Number(($("#rechargeAmount") || {}).value || 0);
     const err = $("#rechargeError");
     if (err) err.textContent = "";
-    if (!amount || amount < 10) { if (err) err.textContent = "Minimum deposit is 10 USDT."; return; }
+    if (!amount || amount < 100) { if (err) err.textContent = "Minimum deposit is 100 USDT."; return; }
     const file = MP.ui.uploads.recharge;
     if (!file) { if (err) err.textContent = "Please upload the payment screenshot."; return; }
     const proof = await proofDataUrl(file);
@@ -1336,7 +1336,10 @@
       const eq = $("#rechargeEq");
       if (eq) {
         const bonus = v >= 500 ? 5000 : v >= 300 ? 2000 : v >= 100 ? 500 : 0;
-        eq.textContent = v > 0 ? `≈ ₹${MP.fmt(v * MP.RATE_USDT)} · +₹${MP.fmt(bonus, 0)} RP bonus after admin approval` : "You will receive USDT after admin approval";
+        eq.textContent =
+          v >= 100
+            ? `≈ ₹${MP.fmt(v * MP.RATE_USDT)} · +₹${MP.fmt(bonus, 0)} RP bonus after admin approval`
+            : "Minimum deposit 100 USDT · credited after admin approval";
       }
       $$(".quick", e.target.closest(".card")).forEach((b) => b.classList.toggle("active", Number(b.dataset.amount) === v));
     }

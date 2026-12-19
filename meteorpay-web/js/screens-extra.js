@@ -41,20 +41,20 @@
           <div class="tiny" style="opacity:.6;margin-top:12px;position:relative;z-index:2">Send only USDT to this Binance QR.</div>
         </div>
 
-        <div class="warn mt12">${MP.icon("alert", 15)}<span>Pay only via this <b>Binance</b> QR and upload the payment screenshot. Minimum deposit 10 USDT.</span></div>
+        <div class="warn mt12">${MP.icon("alert", 15)}<span>Pay only via this <b>Binance</b> QR and upload the payment screenshot. Minimum deposit 100 USDT.</span></div>
 
         <div class="card mt12">
           <label class="label">Amount (USDT)</label>
-          <div class="input-wrap soft"><span class="input-icon">${MP.svgUsdt ? MP.svgUsdt(18) : MP.icon("coins", 18)}</span><input id="rechargeAmount" type="number" inputmode="decimal" placeholder="Enter USDT amount" /></div>
+          <div class="input-wrap soft"><span class="input-icon">${MP.svgUsdt ? MP.svgUsdt(18) : MP.icon("coins", 18)}</span><input id="rechargeAmount" type="number" inputmode="decimal" min="100" placeholder="Enter USDT amount (min 100)" /></div>
           <div class="quick-amounts" data-target="rechargeAmount">
-            <button class="quick" data-amount="10">10</button>
-            <button class="quick" data-amount="50">50</button>
             <button class="quick" data-amount="100">100</button>
             <button class="quick" data-amount="300">300</button>
             <button class="quick" data-amount="500">500</button>
+            <button class="quick" data-amount="1000">1000</button>
+            <button class="quick" data-amount="2000">2000</button>
           </div>
           <div class="bonus-tiers-card mt10"><b>Recharge bonuses</b><div class="tiny muted mt4">100 USDT: +₹500 RP · 300 USDT: +₹2,000 RP · 500 USDT: +₹5,000 RP</div></div>
-          <div class="amount-eq" id="rechargeEq">You will receive USDT after admin approval</div>
+          <div class="amount-eq" id="rechargeEq">Minimum deposit 100 USDT · credited after admin approval</div>
           <label class="label mt12">Payment screenshot</label>
           <label class="upload-box" id="rechargeUpload">
             <input type="file" accept="image/*" data-upload="recharge" />

@@ -334,6 +334,17 @@ test("sell above balance is rejected", async () => {
 
 /* ---------------- recharge / withdraw ---------------- */
 
+test("USDT deposits below 100 USDT are rejected", async () => {
+  const proofPng =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+  const res = await api("POST", "/api/orders/recharge", {
+    token: tokens.user,
+    body: { amount: 99, network: "BINANCE", proof: proofPng },
+  });
+  assert.equal(res.status, 400);
+  assert.match(res.body.error.message, /Minimum deposit is 100 USDT/);
+});
+
 test("USDT recharge waits for admin approval, then credits the wallet and RP bonus", async () => {
   const before = (await api("GET", "/api/state", { token: tokens.user })).body.state.balances;
   const proofPng =

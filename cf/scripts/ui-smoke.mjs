@@ -262,12 +262,22 @@ try {
       binance: /Binance/.test(text),
       noOldNetworks: !/TRC20|ERC20|BEP20/.test(text),
       noNetworkChips: !el.querySelector("[data-network]"),
+      min100:
+        !el.querySelector('[data-amount="10"]') &&
+        !el.querySelector('[data-amount="50"]') &&
+        Boolean(el.querySelector('[data-amount="100"]')),
+      min100Text: /Minimum deposit 100 USDT/.test(text),
     };
   })()`);
   check("recharge shows the Binance QR image", recharge.qr && recharge.loaded, JSON.stringify(recharge));
   check(
     "recharge offers only Binance",
     recharge.binance && recharge.noOldNetworks && recharge.noNetworkChips,
+    JSON.stringify(recharge)
+  );
+  check(
+    "recharge starts at 100 USDT",
+    recharge.min100 && recharge.min100Text,
     JSON.stringify(recharge)
   );
   check("recharge has no JS error", errors.length === 0, errors.join(" | "));

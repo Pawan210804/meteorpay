@@ -12,8 +12,6 @@ const DEFAULTS = {
   max_buy: 10_000_000, // ₹1,00,000
   min_sell: 10_000,
   min_withdraw: 50_000, // ₹500
-  min_recharge: 10_000_000, // 10 USDT
-  min_offline: 10_000,
 
   signup_bonus: 5_000, // ₹50
 
@@ -92,7 +90,6 @@ function publicSettings() {
     max_buy: s.max_buy,
     min_sell: s.min_sell,
     min_withdraw: s.min_withdraw,
-    min_recharge: s.min_recharge,
     min_offline: s.min_offline,
     daily_rewards: s.daily_rewards,
     invite_milestones: s.invite_milestones,

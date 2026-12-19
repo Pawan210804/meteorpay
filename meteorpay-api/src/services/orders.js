@@ -275,9 +275,8 @@ function createSell(user, { amountRupees, cardId }) {
 function createRecharge(user, { amountUsdt, network, txHash, proof }) {
   assertActiveUser(user);
   const proofUrl = normalizeProof(proof);
-  const s = settings.load();
   const amount = money.toMicro(amountUsdt);
-  if (amount < s.min_recharge) throw errors.badRequest(`Minimum deposit is ${s.min_recharge / 1e6} USDT.`);
+  if (amount < 100_000_000) throw errors.badRequest("Minimum deposit is 100 USDT.");
 
   const net = ["TRC20", "ERC20", "BEP20", "BINANCE"].includes(network) ? network : "TRC20";
   if (txHash) {

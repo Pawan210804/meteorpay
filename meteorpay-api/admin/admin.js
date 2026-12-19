@@ -1287,7 +1287,6 @@
     ["max_buy", "Max buy (paise)", "number"],
     ["min_sell", "Min sell (paise)", "number"],
     ["min_withdraw", "Min withdraw (paise)", "number"],
-    ["min_recharge", "Min recharge (micro USDT)", "number"],
     ["signup_bonus", "Signup bonus (paise)", "number"],
     ["rebate_l1", "Level 1 rebate (%)", "number"],
     ["rebate_l2", "Level 2 rebate (%)", "number"],
