@@ -323,12 +323,28 @@ try {
   const buyUpi = await evaluate(`(() => {
     const text = (document.getElementById("sheetRoot") || {}).innerText || "";
     const link = document.getElementById("directUpiBtn");
+    const href = (link && link.getAttribute("href")) || "";
     return {
       shown: /paytm\\.s2yxmys@pty/.test(text),
-      link: Boolean(link && /pa=paytm\\.s2yxmys@pty/.test(link.getAttribute("href") || "")),
+      link: /pa=paytm\\.s2yxmys@pty/.test(href),
+      params: /[?&]mc=0000(&|$)/.test(href) && /[?&]tr=XP[A-Z0-9]+/.test(href) && /[?&]tid=/.test(href) && /[?&]am=100\\.00/.test(href) && /[?&]cu=INR/.test(href),
+      href,
     };
   })()`);
   check("buy sheet uses the configured UPI ID", buyUpi.shown && buyUpi.link, JSON.stringify(buyUpi));
+  check("buy UPI link carries full payment params", buyUpi.params, JSON.stringify(buyUpi));
+  const buyUpiRetry = await evaluate(`(() => {
+    const link = document.getElementById("directUpiBtn");
+    const before = link.getAttribute("href");
+    const ev = new MouseEvent("click", { bubbles: true, cancelable: true, view: window });
+    const stop = (e) => e.preventDefault();
+    document.addEventListener("click", stop, true);
+    link.dispatchEvent(ev);
+    document.removeEventListener("click", stop, true);
+    const after = link.getAttribute("href");
+    return { changed: before !== after, stillValid: /[?&]tr=XP[A-Z0-9]+/.test(after) };
+  })()`);
+  check("each pay tap gets a fresh transaction ref", buyUpiRetry.changed && buyUpiRetry.stillValid, JSON.stringify(buyUpiRetry));
   await evaluate(`MP.closeSheet && MP.closeSheet(); MP.closeModal && MP.closeModal(); true`);
 
   /* Switching payout-account tabs stays error-free and avoids the old flow. */

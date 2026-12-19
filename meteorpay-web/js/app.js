@@ -506,7 +506,9 @@
     const pn = encodeURIComponent("X Pay");
     const tn = encodeURIComponent("X Pay Deposit");
     const am = Number(amount).toFixed(2);
-    const common = `pa=${pa}&pn=${pn}&am=${am}&cu=INR&tn=${tn}`;
+    const tr = "XP" + Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 1679616).toString(36).toUpperCase().padStart(4, "0");
+    // NPCI intent params: mc=0000 for P2P and a unique tr/tid, otherwise UPI apps reject the request.
+    const common = `pa=${pa}&pn=${pn}&mc=0000&tid=${tr}&tr=${tr}&tn=${tn}&am=${am}&cu=INR`;
     switch (app) {
       case "phonepe":
         return `phonepe://pay?${common}`;
@@ -565,7 +567,7 @@
                 </button>
               `).join("")}
             </div>
-            <a id="directUpiBtn" class="btn btn-primary btn-block mt10 direct-pay-btn" data-action="open-upi-app" href="${upiUri}">
+            <a id="directUpiBtn" class="btn btn-primary btn-block mt10 direct-pay-btn" data-action="open-upi-app" href="${MP.esc(upiUri)}">
               ${MP.icon("arrowUpRight", 16)} <span>Pay ₹${MP.fmt(amount, 0)} via <b id="directUpiAppName">${selectedAppObj.name}</b></span>
             </a>
           </div>
@@ -1028,6 +1030,13 @@
 
     if (e.target.closest("[data-close-modal]")) { closeModal(); return; }
     if (e.target.closest("[data-close-sheet]")) { closeSheet(); return; }
+
+    // Fresh transaction ref on every tap so retries are not treated as duplicates.
+    const payLink = e.target.closest("#directUpiBtn");
+    if (payLink) {
+      payLink.href = MP.getUpiUrl(MP.ui.selectedUpiApp || "phonepe", MP.ui.pendingAmount);
+      return;
+    }
 
     const navEl2 = e.target.closest("[data-nav]");
     if (navEl2) { MP.go(navEl2.dataset.nav); return; }
