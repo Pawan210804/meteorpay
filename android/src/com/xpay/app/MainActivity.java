@@ -430,18 +430,71 @@ public class MainActivity extends Activity {
 
     /* ---------------- system intents ---------------- */
 
+    private static final String[] UPI_PACKAGES = {
+            "com.phonepe.app", "com.google.android.apps.nbu.paisa.user",
+            "net.one97.paytm", "in.org.npci.upiapp",
+    };
+
+    private static String upiPackageFor(String scheme) {
+        if (scheme.equals("phonepe")) return "com.phonepe.app";
+        if (scheme.equals("tez") || scheme.equals("gpay")) return "com.google.android.apps.nbu.paisa.user";
+        if (scheme.equals("paytmmp")) return "net.one97.paytm";
+        if (scheme.equals("bhim")) return "in.org.npci.upiapp";
+        return null;
+    }
+
     private boolean openOutside(Uri uri) {
         String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
-        try {
-            Intent intent = "intent".equalsIgnoreCase(scheme)
-                    ? Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME)
-                    : new Intent(Intent.ACTION_VIEW, uri);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(intent);
-        } catch (Exception ignored) {
-            // No app handles this link; stay in the WebView.
+        if ("intent".equalsIgnoreCase(scheme)) {
+            try {
+                Intent intent = Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(intent);
+            } catch (Exception ignored) {
+                // No handler for the intent URI.
+            }
+            return true;
         }
+        String query = uri.getEncodedQuery();
+        boolean isUpi = "upi".equals(scheme);
+        String pkg = upiPackageFor(scheme);
+        // App-specific links carry the same query as the standard link; the
+        // native layer forwards standard upi://pay data to the chosen app.
+        Uri upi = isUpi || pkg != null
+                ? Uri.parse("upi://pay" + (query == null || query.isEmpty() ? "" : "?" + query))
+                : null;
+        if (pkg != null && upi != null) {
+            // Payment-SDK style: standard upi://pay data addressed to the app's
+            // package, then the app's own scheme, then any installed UPI app.
+            if (startView(new Intent(Intent.ACTION_VIEW, upi).setPackage(pkg))) return true;
+            if (startView(new Intent(Intent.ACTION_VIEW, uri).setPackage(pkg))) return true;
+            startView(new Intent(Intent.ACTION_VIEW, upi));
+            return true;
+        }
+        if (isUpi && upi != null) {
+            if (startView(new Intent(Intent.ACTION_VIEW, upi))) return true;
+            // No generic handler: try the known UPI apps by package instead.
+            for (String candidate : UPI_PACKAGES) {
+                if (startView(new Intent(Intent.ACTION_VIEW, upi).setPackage(candidate))) return true;
+            }
+            return true;
+        }
+        startView(new Intent(Intent.ACTION_VIEW, uri));
         return true;
+    }
+
+    private boolean startView(Intent intent) {
+        // Same categories a browser adds: UPI apps accept external payable
+        // links only as browsable + default.
+        intent.addCategory(Intent.CATEGORY_BROWSABLE);
+        intent.addCategory(Intent.CATEGORY_DEFAULT);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(intent);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     @Override

@@ -28,6 +28,7 @@
     cardId: null,
     uploads: {},
     pendingAmount: 0,
+    selectedUpiApp: "upi",
     payTimer: null,
     bannerTimer: null,
     splashTimer: null,
@@ -476,6 +477,15 @@
   }
 
   /* ---------------- buy flow ---------------- */
+  const UPI_APPS = [
+    { id: "upi", name: "Any UPI app", short: "UPI", cls: "anyupi" },
+    { id: "phonepe", name: "PhonePe", short: "Pe", cls: "phonepe" },
+    { id: "gpay", name: "Google Pay", short: "G", cls: "gpay" },
+    { id: "paytm", name: "Paytm", short: "Paytm", cls: "paytm" },
+    { id: "bhim", name: "BHIM", short: "BHIM", cls: "bhim" },
+  ];
+  MP.UPI_APPS = UPI_APPS;
+
   MP.getBuyBonusPct = function (amount) {
     const n = Number(amount) || 0;
     if (n >= 30000) return 18;
@@ -498,6 +508,28 @@
   MP.buyQr = function () {
     const qr = MP.state && MP.state.config && MP.state.config.buy_qr;
     return typeof qr === "string" && /^data:image\//.test(qr) ? qr : "";
+  };
+
+  // Standard UPI deep link: payee VPA, payee name, amount and currency only.
+  // Extra fields (tr, tid, tn, mc) are intentionally omitted: UPI apps resolve
+  // them themselves and earlier extra-param variants were declined.
+  MP.getUpiUrl = function (app, amount) {
+    const pa = MP.upiId();
+    const pn = encodeURIComponent(MP.upiName());
+    const amt = Number(amount);
+    const query = `pa=${pa}&pn=${pn}${amt > 0 ? `&am=${amt.toFixed(2)}` : ""}&cu=INR`;
+    switch (app) {
+      case "phonepe":
+        return `phonepe://pay?${query}`;
+      case "gpay":
+        return `tez://upi/pay?${query}`;
+      case "paytm":
+        return `paytmmp://pay?${query}`;
+      case "bhim":
+        return `bhim://pay?${query}`;
+      default:
+        return `upi://pay?${query}`;
+    }
   };
 
   function renderUpiQr() {
@@ -528,6 +560,9 @@
     const upi = MP.upiId();
     const acct = "5021 4478 9902 1145";
     const ifsc = "HDFC0002451";
+    const selectedApp = UPI_APPS.some((a) => a.id === MP.ui.selectedUpiApp) ? MP.ui.selectedUpiApp : "upi";
+    const selectedAppObj = UPI_APPS.find((a) => a.id === selectedApp) || UPI_APPS[0];
+    const upiUri = MP.getUpiUrl(selectedApp, amount);
     delete MP.ui.uploads.pay;
 
     openSheet(sheetWrap({
@@ -544,6 +579,21 @@
               <div id="upiQrBox" role="img" aria-label="UPI payment QR"></div>
             </div>
             <div class="tiny muted center mt8">Scan this QR with any UPI app and pay <b>₹${MP.fmt(amount, 0)}</b></div>
+          </div>
+          <div class="upi-pay-box mb12">
+            <div class="upi-apps-label mb8">Or pay directly with a UPI app:</div>
+            <div class="upi-app-grid">
+              ${UPI_APPS.map((a) => `
+                <button type="button" class="upi-app-btn ${a.id === selectedApp ? "active" : ""}" data-action="select-upi-app" data-app="${a.id}">
+                  <span class="upi-app-logo ${a.cls}">${a.short}</span>
+                  <span class="upi-app-name">${a.name}</span>
+                </button>
+              `).join("")}
+            </div>
+            <a id="directUpiBtn" class="btn btn-primary btn-block mt10 direct-pay-btn" href="${MP.esc(upiUri)}">
+              ${MP.icon("arrowUpRight", 16)} <span>Pay via <b id="directUpiAppName">${selectedAppObj.name}</b></span>
+            </a>
+            <div class="tiny muted center mt8">Payee UPI ID, name and amount are pre-filled. Check <b>${MP.esc(MP.upiName())}</b> before paying.</div>
           </div>
           <div class="copy-line mb10"><div><div class="cl-label">UPI ID · ${MP.esc(MP.upiName())}</div><div class="cl-value font-mono">${MP.esc(upi)}</div></div><button type="button" class="copy-btn" data-copy="${MP.esc(upi)}">Copy UPI ID</button></div>
         ` : `
@@ -1006,6 +1056,14 @@
     if (e.target.closest("[data-close-modal]")) { closeModal(); return; }
     if (e.target.closest("[data-close-sheet]")) { closeSheet(); return; }
 
+    // Refresh the deep link on every tap so admin config changes and retries
+    // never reuse a stale URI.
+    const payLink = e.target.closest("#directUpiBtn");
+    if (payLink) {
+      payLink.href = MP.getUpiUrl(MP.ui.selectedUpiApp || "upi", MP.ui.pendingAmount);
+      return;
+    }
+
     const navEl2 = e.target.closest("[data-nav]");
     if (navEl2) { MP.go(navEl2.dataset.nav); return; }
 
@@ -1082,6 +1140,17 @@
         S.settings.language = actionEl.dataset.lang; MP.save(); closeSheet(); MP.render(true); MP.toast("Language: " + S.settings.language); break;
       case "buy-submit": buySubmit(); break;
       case "confirm-buy": confirmBuy(); break;
+      case "select-upi-app": {
+        const appId = actionEl.dataset.app || "upi";
+        const appObj = UPI_APPS.find((a) => a.id === appId) || UPI_APPS[0];
+        MP.ui.selectedUpiApp = appObj.id;
+        document.querySelectorAll(".upi-app-btn").forEach((b) => b.classList.toggle("active", b.dataset.app === appObj.id));
+        const link = $("#directUpiBtn");
+        if (link) link.href = MP.getUpiUrl(appObj.id, MP.ui.pendingAmount);
+        const nameEl = $("#directUpiAppName");
+        if (nameEl) nameEl.textContent = appObj.name;
+        break;
+      }
       case "sell-submit": sellSubmit(); break;
       case "confirm-sell": confirmSell(Number(actionEl.dataset.amount)); break;
       case "recharge-submit": rechargeSubmit(); break;

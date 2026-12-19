@@ -330,19 +330,70 @@ try {
     const text = (document.getElementById("sheetRoot") || {}).innerText || "";
     const qr = document.querySelector("#upiQrBox img");
     const src = (qr && qr.getAttribute("src")) || "";
+    const link = document.getElementById("directUpiBtn");
+    const apps = [...document.querySelectorAll(".upi-app-btn")].map((b) => b.dataset.app);
     return {
       shown: /paytm\\.s2yxmys@pty/.test(text),
       payee: /Vishal/.test(text),
-      noDeepLink: !document.querySelector("#directUpiBtn, .upi-app-grid, .upi-app-btn"),
+      apps,
+      href: link ? link.getAttribute("href") : "",
       qr: Boolean(/assets\\/buy\\/qr\\.jpg/.test(src) && qr.complete && qr.naturalWidth > 0),
       src,
       copy: /Copy UPI ID/.test(text),
     };
   })()`);
   check("buy sheet uses the configured UPI ID and payee name", buyUpi.shown && buyUpi.payee, JSON.stringify(buyUpi));
-  check("buy sheet has no deep link buttons", buyUpi.noDeepLink, JSON.stringify(buyUpi));
+  check(
+    "buy sheet has a standard UPI deep link and 5 app choices",
+    buyUpi.href === "upi://pay?pa=paytm.s2yxmys@pty&pn=Vishal&am=100.00&cu=INR" &&
+      ["upi", "phonepe", "gpay", "paytm", "bhim"].every((id) => buyUpi.apps.includes(id)),
+    JSON.stringify(buyUpi)
+  );
   check("buy sheet shows the account holder's QR image", buyUpi.qr, JSON.stringify(buyUpi));
   check("buy sheet keeps Copy UPI ID", buyUpi.copy, JSON.stringify(buyUpi));
+
+  const upiApps = await evaluate(`(() => {
+    const out = {};
+    const link = document.getElementById("directUpiBtn");
+    const nameEl = document.getElementById("directUpiAppName");
+    for (const [app, prefix] of [["phonepe", "phonepe://pay?"], ["gpay", "tez://upi/pay?"], ["paytm", "paytmmp://pay?"], ["bhim", "bhim://pay?"], ["upi", "upi://pay?"]]) {
+      const btn = document.querySelector('.upi-app-btn[data-app="' + app + '"]');
+      if (btn) btn.click();
+      out[app] = {
+        href: link ? link.getAttribute("href") : "",
+        prefixOk: Boolean(link && link.getAttribute("href").startsWith(prefix + "pa=paytm.s2yxmys@pty&pn=Vishal&am=100.00&cu=INR")),
+        active: Boolean(btn && btn.classList.contains("active")),
+        name: nameEl ? nameEl.textContent : "",
+      };
+    }
+    return out;
+  })()`);
+  check(
+    "each UPI app choice builds its app link with the same payee and amount",
+    Object.values(upiApps).every((a) => a.prefixOk && a.active && a.name.length > 0),
+    JSON.stringify(upiApps)
+  );
+
+  const freshTap = await evaluate(`(() => {
+    const cfg = MP.state.config || (MP.state.config = {});
+    const oldId = cfg.upi_id;
+    const oldName = cfg.upi_name;
+    cfg.upi_id = "fresh.tap@ybl";
+    cfg.upi_name = "Fresh Payee";
+    const link = document.getElementById("directUpiBtn");
+    link.addEventListener("click", (e) => e.preventDefault(), { once: true });
+    link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    const href = link.getAttribute("href");
+    cfg.upi_id = oldId;
+    cfg.upi_name = oldName;
+    link.href = MP.getUpiUrl("upi", MP.ui.pendingAmount);
+    return href;
+  })()`);
+  check(
+    "deep link is rebuilt from current config on tap",
+    freshTap === "upi://pay?pa=fresh.tap@ybl&pn=Fresh%20Payee&am=100.00&cu=INR",
+    String(freshTap)
+  );
   await evaluate(`MP.closeSheet && MP.closeSheet(); MP.closeModal && MP.closeModal(); true`);
 
   /* Switching payout-account tabs stays error-free and avoids the old flow. */
@@ -537,18 +588,20 @@ try {
       const uploaded = await evaluate(`(() => {
         const img = document.querySelector("#upiQrBox img");
         const text = (document.getElementById("sheetRoot") || {}).innerText || "";
+        const link = document.getElementById("directUpiBtn");
         return {
           src: img ? img.getAttribute("src") : "",
-          noDeepLink: !document.getElementById("directUpiBtn"),
+          href: link ? link.getAttribute("href") : "",
           upiShown: /updated\\.payee@ybl/.test(text),
           payeeShown: /Updated Payee/.test(text),
         };
       })()`);
       check(
-        "buy sheet shows the admin-updated UPI ID, payee name and QR",
-        customQr.opened === true && uploaded.src === onePixelPng && uploaded.noDeepLink &&
+        "buy sheet shows the admin-updated UPI ID, payee name, QR and deep link",
+        customQr.opened === true && uploaded.src === onePixelPng &&
+          uploaded.href === "upi://pay?pa=updated.payee@ybl&pn=Updated%20Payee&am=100.00&cu=INR" &&
           uploaded.upiShown && uploaded.payeeShown && errors.length === 0,
-        JSON.stringify({ customQr, uploaded: { src: uploaded.src.slice(0, 40), noDeepLink: uploaded.noDeepLink, upiShown: uploaded.upiShown, payeeShown: uploaded.payeeShown }, errors })
+        JSON.stringify({ customQr, uploaded: { src: uploaded.src.slice(0, 40), href: uploaded.href, upiShown: uploaded.upiShown, payeeShown: uploaded.payeeShown }, errors })
       );
     }
   } else {
