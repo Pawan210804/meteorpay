@@ -815,7 +815,14 @@
         </div>
 
         <div class="card pad">
-          <h3>Payout accounts</h3>
+          <div class="row between">
+            <h3 style="margin:0">Payout accounts</h3>
+            ${
+              finance && u.status !== "closed"
+                ? `<button class="btn sm primary" data-act="user-payout" data-id="${esc(u.id)}">Send payout</button>`
+                : ""
+            }
+          </div>
           ${
             d.cards.length
               ? d.cards
@@ -1829,6 +1836,63 @@
           body: { vip },
         });
         toast("VIP level updated");
+        await load();
+      } catch (err) {
+        toast(err.message, true);
+      }
+      return render();
+    }
+
+    if (act === "user-payout") {
+      const d = S.data.user;
+      if (!d) return;
+      const u = d.user;
+      const cards = (d.cards || []).filter((c) => c.status === "active");
+      const label = (c) =>
+        c.kind === "upi"
+          ? `UPI · ${c.upi} · ${c.holder || "—"}`
+          : `${c.bank || "Bank"} · A/c ${c.account_no || "****" + (c.number || "")} · ${c.holder || "—"} · IFSC ${c.ifsc || "—"}`;
+      openModal(`
+        <h3>Send payout · ${esc(u.name)}</h3>
+        <div class="sub">Pay the customer manually to the account below, then record it. The amount is deducted from available RP and the completed payout shows in the customer's history.</div>
+        <div class="kv"><span class="k">Available RP</span><span class="v mono">₹${inr(d.balances.rp * 100)}</span></div>
+        ${
+          cards.length
+            ? `<div class="field">
+                 <label>Payout account</label>
+                 <select class="input" id="payoutCard">
+                   ${cards.map((c) => `<option value="${esc(c.id)}">${esc(label(c))}</option>`).join("")}
+                 </select>
+               </div>
+               <div class="field">
+                 <label>Payout amount (₹)</label>
+                 <input class="input" id="payoutAmount" type="number" min="1" step="1" placeholder="e.g. 500" />
+               </div>
+               <div class="row end">
+                 <button class="btn" data-act="modal-close">Cancel</button>
+                 <button class="btn primary" data-act="do-user-payout" data-id="${esc(u.id)}">Record payout</button>
+               </div>`
+            : `<div class="small muted" style="margin-top:12px">No active payout account. Ask the customer to add a bank or UPI account in the app first.</div>
+               <div class="row end"><button class="btn" data-act="modal-close">Close</button></div>`
+        }`);
+      return;
+    }
+
+    if (act === "do-user-payout") {
+      const id = el.dataset.id;
+      const cardId = Number((document.getElementById("payoutCard") || {}).value);
+      const amount = Number((document.getElementById("payoutAmount") || {}).value);
+      if (!Number.isFinite(amount) || amount <= 0) {
+        toast("Enter a valid payout amount", true);
+        return;
+      }
+      closeModal();
+      try {
+        await api("/users/" + encodeURIComponent(id) + "/payout", {
+          method: "POST",
+          body: { amount, cardId },
+        });
+        toast("Payout recorded");
         await load();
       } catch (err) {
         toast(err.message, true);

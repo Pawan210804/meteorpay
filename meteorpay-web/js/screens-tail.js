@@ -123,9 +123,9 @@
               <button class="btn btn-xs btn-light" data-copy="${MP.esc(c.upi)}">Copy</button>
             </div>
             <div class="row gap8 mt12"><span class="chip success">Verified</span><span class="chip">${MP.esc(c.holder)}</span><button class="btn btn-xs btn-danger" style="margin-left:auto" data-action="remove-card" data-id="${MP.esc(c.id)}">${MP.icon("trash", 11)} Remove</button></div>
-          </div>`).join("") : MP.empty("emptyData/ic_no_bank_card.png", "No payout account", "Add a bank account or UPI ID to withdraw your balance.")}
+          </div>`).join("") : MP.empty("emptyData/ic_no_bank_card.png", "No payout account", "Add a bank account or UPI ID so admin can send your payouts.")}
         <button class="btn btn-primary btn-block mt12" data-action="open-addcard">${MP.icon("plus", 17)} Add bank / UPI</button>
-        <div class="info-note mt16">${MP.icon("shield", 15)}<span>Payout accounts are verified before your first withdrawal. Names must match your X Pay profile.</span></div>
+        <div class="info-note mt16">${MP.icon("shield", 15)}<span>Add multiple bank / UPI accounts. Admin sends payouts to these accounts; names must match your X Pay profile.</span></div>
       </div>
     </div>`;
   };

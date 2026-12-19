@@ -159,6 +159,29 @@ router.post("/orders/:id/reject", requireAuth, requireFinance, (req, res, next) 
 
 /* ---------------- users ---------------- */
 
+router.post("/users/:id/payout", requireAuth, requireFinance, (req, res, next) => {
+  try {
+    const user = get("SELECT * FROM users WHERE public_id = ?", String(req.params.id));
+    if (!user) throw errors.notFound("User not found.");
+    const body = req.body || {};
+    const amount = Number(body.amount);
+    if (!Number.isFinite(amount) || amount <= 0) throw errors.badRequest("Enter a valid payout amount.");
+    const cardId = Number(body.cardId);
+    if (!Number.isInteger(cardId) || cardId <= 0) throw errors.badRequest("Choose a payout account.");
+    const order = orders.payoutByAdmin(user, { amountRupees: amount, cardId }, req.user.public_id);
+    audit(
+      req.user.public_id,
+      "user.payout",
+      user.public_id,
+      { order: order.public_id, amount: order.amount, cardId },
+      req.ip
+    );
+    res.status(201).json({ order: { ...order, meta: orders.safeJson(order.meta) } });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get("/users", requireAuth, requireAdmin, (req, res) => {
   const filters = {
     search: req.query.q ? String(req.query.q) : undefined,

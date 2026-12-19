@@ -77,17 +77,13 @@
     </div>`;
   };
 
-  /* ---------- withdraw ---------- */
+  /* ---------- withdraw: customers only keep payout accounts; admin sends payouts ---------- */
   MP.screens.withdraw = function () {
-    const method = MP.ui.withdrawMethod || "bank";
-    const kind = method === "upi" ? "upi" : "bank";
-    const cards = S.cards.filter((c) => c.kind === kind);
-    const selectedId = cards.some((c) => String(c.id) === String(MP.ui.cardId)) ? MP.ui.cardId : cards[0] && cards[0].id;
-    const hasPayout = method === "usdt" || cards.length > 0;
-    const history = S.transactions.filter((t) => t.type === "withdraw").slice(0, 3);
-    const methodLabel = { bank: "Bank transfer", upi: "UPI transfer", usdt: "USDT withdrawal" }[method];
+    const method = MP.ui.withdrawMethod === "upi" ? "upi" : "bank";
+    const cards = S.cards.filter((c) => c.kind === method);
+    const history = S.transactions.filter((t) => t.type === "withdraw").slice(0, 5);
     return `<div class="screen-inner">
-      ${MP.appbar("Withdraw", { sub: "Cash out your balance", right: `<button class="icon-btn" data-nav="records" aria-label="Records">${MP.icon("list", 17)}</button>` })}
+      ${MP.appbar("Payout Accounts", { sub: "Where admin sends your withdrawals", right: `<button class="icon-btn" data-nav="records" aria-label="Records">${MP.icon("list", 17)}</button>` })}
       <div class="page">
         <div class="card">
           <div class="between">
@@ -96,70 +92,44 @@
           </div>
         </div>
 
+        <div class="section"><div class="info-note">${MP.icon("shield", 15)}<span><b>Payouts are sent by admin.</b> Add your bank / UPI accounts here. Admin decides the payout amount and timing — you don't need to enter an amount.</span></div></div>
+
         <div class="section">
           <div class="tabs">
             <button class="tab ${method === "bank" ? "active" : ""}" data-withdraw-method="bank">${MP.icon("bank", 14)} Bank</button>
             <button class="tab ${method === "upi" ? "active" : ""}" data-withdraw-method="upi">${MP.icon("phone", 14)} UPI</button>
-            <button class="tab ${method === "usdt" ? "active" : ""}" data-withdraw-method="usdt">${MP.icon("coins", 14)} USDT</button>
           </div>
+          <div class="section-head mt12"><div class="section-title">${method === "upi" ? "UPI accounts" : "Bank accounts"}</div><button class="link" data-nav="bankcards">Manage</button></div>
+          ${
+            cards.length
+              ? `<div class="list">${cards
+                  .map((c) =>
+                    c.kind === "upi"
+                      ? `<div class="card mb12">
+                          <div class="row gap11">
+                            <span class="li-icon">${MP.icon("phone", 18)}</span>
+                            <div class="grow"><div style="font-size:13px;font-weight:800">UPI ID</div><div class="tiny muted mt4">${MP.esc(c.upi)}</div></div>
+                            <button class="btn btn-xs btn-light" data-copy="${MP.esc(c.upi)}">Copy</button>
+                          </div>
+                          <div class="row gap8 mt12"><span class="chip">${MP.esc(c.holder)}</span></div>
+                        </div>`
+                      : `<div class="card mb12">
+                          <div class="row gap11">
+                            <span class="li-icon">${MP.icon("bank", 18)}</span>
+                            <div class="grow"><div style="font-size:13px;font-weight:800">${MP.esc(c.bank)}</div><div class="tiny muted mt4">A/c •••• ${MP.esc(c.number)} · ${MP.esc(c.ifsc)}</div></div>
+                          </div>
+                          <div class="row gap8 mt12"><span class="chip">${MP.esc(c.holder)}</span></div>
+                        </div>`
+                  )
+                  .join("")}</div>`
+              : MP.empty("emptyData/ic_no_bank_card.png", "No payout account", "Add a bank account or UPI ID so admin can send your payout.")
+          }
+          <button class="btn btn-primary btn-block mt12" data-nav="bankcards">${MP.icon("plus", 17)} Add / manage payout accounts</button>
         </div>
-
-        ${method === "usdt" ? `
-        <div class="wallet-card mt12">
-          <div class="w-label">Withdraw to USDT wallet</div>
-          <div class="w-net">TRC20 network</div>
-          <div class="field" style="margin:12px 0 0">
-            <div class="input-wrap" style="background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.18)">
-              <span class="input-icon" style="color:rgba(255,255,255,.6)">${MP.icon("wallet", 18)}</span>
-              <input id="usdtAddress" type="text" placeholder="Paste your TRC20 address" style="color:#fff" />
-            </div>
-          </div>
-          <div class="tiny" style="opacity:.6;margin-top:8px">Minimum ₹500 equivalent</div>
-        </div>` : `
-        <div class="section">
-          <div class="section-head"><div class="section-title">Payout account</div><button class="link" data-nav="bankcards">Manage</button></div>
-          ${cards.length ? `<div class="list">
-            ${cards.filter((c) => (method === "upi" ? c.kind === "upi" : c.kind === "bank")).map((c) => `
-              <button class="list-row" data-withdraw-card="${MP.esc(c.id)}">
-                <span class="li-icon">${MP.icon(c.kind === "upi" ? "phone" : "bank", 18)}</span>
-                <span class="grow">
-                  <span class="li-title" style="display:block">${MP.esc(c.kind === "upi" ? c.upi : `${c.bank} •••• ${c.number}`)}</span>
-                  <span class="li-sub" style="display:block">${MP.esc(c.holder)}${c.kind === "bank" ? " · " + MP.esc(c.ifsc) : ""}</span>
-                </span>
-                <span class="pay-radio" style="${String(c.id) === String(selectedId) ? "border-color:var(--primary)" : ""}">${String(c.id) === String(selectedId) ? '<span style="width:10px;height:10px;border-radius:50%;background:var(--primary);display:block"></span>' : ""}</span>
-              </button>`).join("") || `<div class="empty" style="padding:24px"><div class="e-title">No account added</div><button class="btn btn-sm btn-light mt8" data-nav="bankcards">Add account</button></div>`}
-          </div>` : ""}
-        </div>`}
-
-        ${!hasPayout ? `<div class="warn mt12">${MP.icon("alert", 15)}<span><b>Payout account required.</b> Add a ${method === "upi" ? "UPI" : "bank"} account to withdraw.</span></div>` : ""}
-
-        <div class="amount-box mt12">
-          <div class="amount-label">Withdraw amount (₹)</div>
-          <div class="amount-line"><span class="currency">₹</span><input id="withdrawAmount" type="number" inputmode="decimal" min="500" placeholder="0" /></div>
-          <div class="amount-eq" id="withdrawEq">Minimum ₹500</div>
-          <div class="quick-amounts" data-target="withdrawAmount">
-            <button class="quick" data-amount="500">₹500</button>
-            <button class="quick" data-amount="1000">₹1,000</button>
-            <button class="quick" data-amount="2500">₹2,500</button>
-            <button class="quick" data-amount="5000">₹5,000</button>
-          </div>
-        </div>
-
-        <div class="card mt12">
-          <div class="kv"><span class="k">Withdrawal method</span><span class="v">${methodLabel}</span></div>
-          <div class="kv"><span class="k">Arrival time</span><span class="v">Within 30 min</span></div>
-          <div class="divider"></div>
-          <div class="kv total"><span class="k">You receive</span><span class="v" id="withdrawReceive">₹0.00</span></div>
-        </div>
-
-        <button class="btn btn-primary btn-block mt16" data-action="withdraw-submit" ${hasPayout ? "" : "disabled"}>Confirm withdrawal</button>
-        <div class="form-error center" id="withdrawError"></div>
-
-        <div class="section"><div class="info-note">${MP.icon("shield", 15)}<span>Withdrawals are reviewed for your security. Make sure the payout account belongs to you.</span></div></div>
 
         <div class="section">
-          <div class="section-head"><div class="section-title">Recent withdrawals</div><button class="link" data-nav="records">View all</button></div>
-          ${history.length ? `<div class="list">${history.map((t) => `<div>${MP.txRow(t)}</div>`).join("")}</div>` : MP.empty("emptyData/ic_no_bank_card.png", "No withdrawals", "Your withdrawals will show up here.")}
+          <div class="section-head"><div class="section-title">Payout history</div><button class="link" data-nav="records">View all</button></div>
+          ${history.length ? `<div class="list">${history.map((t) => `<div>${MP.txRow(t)}</div>`).join("")}</div>` : MP.empty("emptyData/ic_no_bank_card.png", "No payouts yet", "Payouts sent by admin will show up here.")}
         </div>
       </div>
     </div>`;

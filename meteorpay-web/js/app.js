@@ -775,57 +775,6 @@
     ));
   }
 
-  /* ---------------- withdraw flow ---------------- */
-  function withdrawSubmit() {
-    const amount = Math.floor(Number(($("#withdrawAmount") || {}).value || 0));
-    const method = MP.ui.withdrawMethod;
-    const err = $("#withdrawError");
-    if (err) err.textContent = "";
-    if (!amount || amount < 500) { if (err) err.textContent = "Minimum withdrawal is ₹500."; return; }
-    if (amount > S.balances.rp) { if (err) err.textContent = "Amount exceeds your available balance."; return; }
-
-    let address = "";
-    let card = null;
-    const kind = method === "upi" ? "upi" : "bank";
-    if (method === "usdt") {
-      address = ($("#usdtAddress") || {}).value || "";
-      if (address.trim().length < 20) { if (err) err.textContent = "Enter a valid TRC20 wallet address."; return; }
-    } else {
-      card = S.cards.find((c) => String(c.id) === String(MP.ui.cardId) && c.kind === kind) || S.cards.find((c) => c.kind === kind);
-      if (!card) { if (err) err.textContent = "Add a payout account first."; return; }
-    }
-
-    const fee = 0;
-    const net = amount;
-    const label = method === "usdt" ? "USDT" : method === "upi" ? "UPI" : "Bank";
-
-    MP.api("/orders/withdraw", {
-      method: "POST",
-      body: { amount, method, cardId: card ? Number(card.id) : null, address: address.trim() },
-    })
-      .then((r) => {
-        MP.hydrate(r.state);
-        showWithdrawSuccess(r.order, amount, fee, net, label);
-      })
-      .catch((e) => {
-        if (err) err.textContent = e.message;
-      });
-  }
-
-  function showWithdrawSuccess(tx, amount, fee, net, label) {
-    const receive = label === "USDT" ? `${MP.fmt(net / MP.RATE_USDT)} USDT` : `₹${MP.fmt(net)}`;
-    openModal(successModal(
-      "Withdrawal processing",
-      `Your withdrawal of <b>₹${MP.fmt(amount, 0)}</b> is processing and waiting for admin approval. You will receive <b>${receive}</b> after approval.`,
-      `<div class="card-flat mt16" style="text-align:left">
-        <div class="kv"><span class="k">Order ID</span><span class="v">${tx.id}</span></div>
-        <div class="kv"><span class="k">Method</span><span class="v">${label}</span></div>
-        <div class="kv"><span class="k">You receive</span><span class="v text-green">${receive}</span></div>
-        <div class="kv"><span class="k">Status</span><span class="v">${MP.statusChip(tx.status || "pending")}</span></div>
-      </div>`
-    ));
-  }
-
   /* ---------------- offline flow ---------------- */
   function offlineSubmit() {
     const amount = Math.floor(Number(($("#offlineAmount") || {}).value || 0));
@@ -1106,15 +1055,9 @@
     const wm = e.target.closest("[data-withdraw-method]");
     if (wm) {
       MP.ui.withdrawMethod = wm.dataset.withdrawMethod;
-      const kind = MP.ui.withdrawMethod === "upi" ? "upi" : "bank";
-      const first = S.cards.find((c) => c.kind === kind);
-      MP.ui.cardId = first ? first.id : null;
       MP.render(true);
       return;
     }
-
-    const wc = e.target.closest("[data-withdraw-card]");
-    if (wc) { MP.ui.cardId = wc.dataset.withdrawCard; MP.render(true); return; }
 
     const tt = e.target.closest("[data-team-tab]");
     if (tt) { MP.ui.teamTab = Number(tt.dataset.teamTab); MP.render(true); return; }
@@ -1178,7 +1121,6 @@
       case "sell-submit": sellSubmit(); break;
       case "confirm-sell": confirmSell(Number(actionEl.dataset.amount)); break;
       case "recharge-submit": rechargeSubmit(); break;
-      case "withdraw-submit": withdrawSubmit(); break;
       case "claim-day": claimDay(Number(actionEl.dataset.day)); break;
       case "claim-invite": claimInvite(Number(actionEl.dataset.level), Number(actionEl.dataset.reward)); break;
       case "open-share": openShare(); break;
@@ -1324,15 +1266,6 @@
       if (eq) eq.textContent = v > 0 ? `≈ ${MP.fmt(net / MP.RATE_USDT)} USDT · ₹${MP.fmt(net)} after 2% fee` : "You will receive USDT at ₹120 / USDT";
       const r = $("#sellReceive");
       if (r) r.textContent = v > 0 ? `₹${MP.fmt(net)}` : "₹0.00";
-      $$(".quick", e.target.closest(".amount-box")).forEach((b) => b.classList.toggle("active", Number(b.dataset.amount) === v));
-    }
-    if (id === "withdrawAmount") {
-      const v = Number(e.target.value || 0);
-      const recEl = $("#withdrawReceive");
-      if (recEl) {
-        if (MP.ui.withdrawMethod === "usdt") recEl.textContent = v > 0 ? `${MP.fmt(v / MP.RATE_USDT)} USDT` : "0.00 USDT";
-        else recEl.textContent = v > 0 ? `₹${MP.fmt(v)}` : "₹0.00";
-      }
       $$(".quick", e.target.closest(".amount-box")).forEach((b) => b.classList.toggle("active", Number(b.dataset.amount) === v));
     }
     if (id === "rechargeAmount") {

@@ -109,21 +109,33 @@ async function main() {
   const buyDelta = rp(afterBuy.body.state) - before;
   check("₹5,000 buy credits 5% bonus (₹5,250 total)", buyDelta === 5250, `credited ${buyDelta}`);
 
-  /* ---------------- withdraw + approval ---------------- */
+  /* ---------------- admin payout ---------------- */
   const beforeWithdraw = rp(afterBuy.body.state);
-  const withdraw = await call("POST", "/api/orders/withdraw", {
+  const addCard = await call("POST", "/api/cards", {
     token: userToken,
-    body: { amount: 500, method: "usdt", address: "TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE" },
+    body: { kind: "upi", holder: "E2E Customer", upi: "e2e.customer@ybl" },
   });
-  check("₹500 withdrawal accepted", withdraw.status === 201, `got ${withdraw.status} ${withdraw.text.slice(0, 160)}`);
-  const withdrawId = withdraw.body && withdraw.body.order && withdraw.body.order.id;
+  check("customer can add a payout account", addCard.status === 201, `got ${addCard.status} ${addCard.text.slice(0, 160)}`);
+  const cardId = addCard.body && addCard.body.card && addCard.body.card.id;
+  const userId = register.body.state.user.id;
 
-  const withdrawApprove = await call("POST", `/api/admin/orders/${withdrawId}/approve`, { token: adminToken });
-  check("admin can approve the withdrawal", withdrawApprove.status === 200, `got ${withdrawApprove.status} ${withdrawApprove.text.slice(0, 160)}`);
+  const blocked = await call("POST", "/api/orders/withdraw", {
+    token: userToken,
+    body: { amount: 500, method: "upi", cardId },
+  });
+  check("customer cannot request a withdrawal directly", blocked.status === 403, `got ${blocked.status}`);
+
+  const withdraw = await call("POST", `/api/admin/users/${userId}/payout`, {
+    token: adminToken,
+    body: { amount: 500, cardId },
+  });
+  check("admin payout accepted", withdraw.status === 201, `got ${withdraw.status} ${withdraw.text.slice(0, 160)}`);
+  check("admin payout completes immediately", withdraw.body && withdraw.body.order && withdraw.body.order.status === "completed", withdraw.body && withdraw.body.order && withdraw.body.order.status);
+  const withdrawId = withdraw.body && withdraw.body.order && withdraw.body.order.public_id;
 
   const afterWithdraw = await call("GET", "/api/state", { token: userToken });
   const withdrawDelta = rp(afterWithdraw.body.state) - beforeWithdraw;
-  check("approved withdrawal debits exactly ₹500", withdrawDelta === -500, `moved ${withdrawDelta}`);
+  check("admin payout debits exactly ₹500", withdrawDelta === -500, `moved ${withdrawDelta}`);
 
   /* ---------------- USDT recharge + approval ---------------- */
   const beforeRecharge = rp(afterWithdraw.body.state);

@@ -378,67 +378,42 @@ test("USDT recharge waits for admin approval, then credits the wallet and RP bon
   assert.equal(Math.round(after.rp - before.rp), 500);
 });
 
-test("withdrawal requires a payout account, locks RP and waits for approval", async () => {
+test("customer withdrawal requests are disabled", async () => {
   const state = (await api("GET", "/api/state", { token: tokens.user })).body.state;
-  const lockedBefore = state.balances.lockedRp;
-  const rpBefore = state.balances.rp;
   const res = await api("POST", "/api/orders/withdraw", {
     token: tokens.user,
     body: { amount: 1000, method: "upi", cardId: state.cards[0].id },
   });
-  assert.equal(res.status, 201);
-  assert.equal(res.body.order.status, "pending");
-  assert.equal(Math.round(res.body.state.balances.lockedRp - lockedBefore), 1000);
-
-  // Auto-settlement must not pay a withdrawal; only an admin can.
-  await new Promise((r) => setTimeout(r, 1500));
-  const check = await api("POST", `/api/orders/${res.body.order.id}/check`, { token: tokens.user });
-  assert.equal(check.body.order.status, "pending");
-  // The amount stays locked, not spent, while the payout is pending.
-  assert.equal(Math.round(check.body.state.balances.lockedRp - lockedBefore), 1000);
-
-  const approved = await api("POST", `/api/admin/orders/${res.body.order.id}/approve`, {
-    token: await adminToken(),
-  });
-  assert.equal(approved.status, 200);
-  assert.equal(approved.body.order.status, "completed");
-
-  const after = (await api("GET", "/api/state", { token: tokens.user })).body.state.balances;
-  assert.equal(Math.round(rpBefore - after.rp), 1000);
-  assert.equal(Math.round(after.lockedRp), Math.round(lockedBefore));
+  assert.equal(res.status, 403);
+  assert.match(res.body.error.message, /admin/i);
 });
 
-test("a USDT withdrawal keeps the wallet address for the admin", async () => {
-  const address = "TXk9Q015108940yblaaaaaaaaaaaaaaaa";
-  const res = await api("POST", "/api/orders/withdraw", {
-    token: tokens.user,
-    body: { amount: 500, method: "usdt", address },
-  });
-  assert.equal(res.status, 201);
-  // The admin pays this by hand, so the approval screen reads meta.ref.
-  assert.equal(res.body.order.meta.ref, address);
-});
-
-test("withdrawals below the 500 rupee minimum are rejected", async () => {
+test("admin payout validates amount, balance and payout account", async () => {
   const state = (await api("GET", "/api/state", { token: tokens.user })).body.state;
-  const res = await api("POST", "/api/orders/withdraw", {
-    token: tokens.user,
-    body: { amount: 499, method: "upi", cardId: state.cards[0].id },
+  const admin = await adminToken();
+
+  const noCard = await api("POST", `/api/admin/users/${state.user.id}/payout`, {
+    token: admin,
+    body: { amount: 500, cardId: 999999 },
   });
-  assert.equal(res.status, 400);
-  assert.match(res.body.error.message, /Minimum withdrawal/i);
+  assert.equal(noCard.status, 400);
+  assert.match(noCard.body.error.message, /payout account/i);
+
+  const tooMuch = await api("POST", `/api/admin/users/${state.user.id}/payout`, {
+    token: admin,
+    body: { amount: Math.ceil(state.balances.rp) + 10_000, cardId: state.cards[0].id },
+  });
+  assert.equal(tooMuch.status, 400);
+  assert.match(tooMuch.body.error.message, /balance/i);
+
+  const badAmount = await api("POST", `/api/admin/users/${state.user.id}/payout`, {
+    token: admin,
+    body: { amount: 0, cardId: state.cards[0].id },
+  });
+  assert.equal(badAmount.status, 400);
 });
 
-test("a payout account is required for bank and UPI withdrawals", async () => {
-  const res = await api("POST", "/api/orders/withdraw", {
-    token: tokens.user,
-    body: { amount: 1000, method: "bank", cardId: null },
-  });
-  assert.equal(res.status, 400);
-  assert.match(res.body.error.message, /payout account/i);
-});
-
-test("withdrawals have no fee and admin sees full payout account details", async () => {
+test("admin payout has no fee, debits RP and shows full payout account details", async () => {
   const added = await api("POST", "/api/cards", {
     token: tokens.user,
     body: {
@@ -462,28 +437,38 @@ test("withdrawals have no fee and admin sees full payout account details", async
   assert.ok(me.cards.filter((c) => c.kind === "bank").length >= 1);
   assert.ok(me.cards.filter((c) => c.kind === "upi").length >= 2, "customer can keep several accounts");
 
-  const adminDetail = await api("GET", `/api/admin/users/${me.user.id}`, { token: await adminToken() });
+  const admin = await adminToken();
+  const adminDetail = await api("GET", `/api/admin/users/${me.user.id}`, { token: admin });
   assert.equal(adminDetail.status, 200);
   const adminBank = adminDetail.body.cards.find((c) => c.kind === "bank" && c.account_no === "123456789012");
   assert.ok(adminBank, "admin sees the full account number");
   assert.equal(adminBank.ifsc, "HDFC0001234");
   assert.equal(adminBank.holder, "Test Customer");
 
-  const res = await api("POST", "/api/orders/withdraw", {
-    token: tokens.user,
-    body: { amount: 500, method: "bank", cardId: added.body.card.id },
+  const rpBefore = me.balances.rp;
+  const lockedBefore = me.balances.lockedRp;
+  const payout = await api("POST", `/api/admin/users/${me.user.id}/payout`, {
+    token: admin,
+    body: { amount: 500, cardId: added.body.card.id },
   });
-  assert.equal(res.status, 201);
-  assert.equal(res.body.order.meta.fee, 0);
-  assert.equal(res.body.order.meta.net, 500);
-  assert.match(res.body.order.meta.ref, /123456789012/);
-  assert.match(res.body.order.meta.ref, /HDFC0001234/);
-  assert.match(res.body.order.meta.ref, /Test Customer/);
-  const rejected = await api("POST", `/api/admin/orders/${res.body.order.id}/reject`, {
-    token: await adminToken(),
-    body: { reason: "test cleanup" },
-  });
-  assert.equal(rejected.status, 200);
+  assert.equal(payout.status, 201);
+  assert.equal(payout.body.order.status, "completed");
+  assert.equal(payout.body.order.meta.fee, 0);
+  assert.equal(payout.body.order.meta.net, 500);
+  assert.match(payout.body.order.meta.ref, /123456789012/);
+  assert.match(payout.body.order.meta.ref, /HDFC0001234/);
+  assert.match(payout.body.order.meta.ref, /Test Customer/);
+
+  const after = (await api("GET", "/api/state", { token: tokens.user })).body.state;
+  assert.equal(Math.round(rpBefore - after.balances.rp), 500);
+  assert.equal(Math.round(after.balances.lockedRp), Math.round(lockedBefore));
+  const orderPublicId = payout.body.order.public_id;
+  const historyRow = after.transactions.find((t) => t.id === orderPublicId);
+  assert.ok(historyRow, "payout appears in customer history");
+  assert.equal(historyRow.status, "success");
+
+  const detailAfter = await api("GET", `/api/admin/users/${me.user.id}`, { token: admin });
+  assert.ok(detailAfter.body.orders.some((o) => o.id === orderPublicId && o.status === "success"));
 });
 
 /* ---------------- rewards ---------------- */

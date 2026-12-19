@@ -105,22 +105,14 @@ router.post("/recharge", idempotent((req, res, next) => {
   }
 }));
 
-router.post("/withdraw", idempotent((req, res, next) => {
-  try {
-    const body = req.body || {};
-    const amount = Number(body.amount);
-    if (!Number.isFinite(amount) || amount <= 0) throw errors.badRequest("Enter a valid amount.");
-    const order = orders.createWithdraw(req.user, {
-      amountRupees: amount,
-      method: body.method,
-      cardId: body.cardId ? Number(body.cardId) : null,
-      address: body.address,
-    });
-    respond(res, order);
-  } catch (err) {
-    next(err);
-  }
-}));
+/* Payouts are decided and initiated by admin; customers only manage accounts. */
+router.post("/withdraw", (req, res, next) => {
+  next(
+    errors.forbidden(
+      "Payouts are sent by admin. Add your payout account and admin will process your withdrawal."
+    )
+  );
+});
 
 /* ---------------- read ---------------- */
 

@@ -282,23 +282,26 @@ try {
   );
   check("recharge has no JS error", errors.length === 0, errors.join(" | "));
 
-  /* The withdraw screen must not charge the old 1.5% fee. */
+  /* Withdraw screen is payout accounts only; admin decides amount and timing. */
   errors = [];
   await evaluate(`MP.ui.withdrawMethod = "bank"; MP.go("withdraw"); true`);
   await sleep(500);
   const wd = await evaluate(`(() => {
     const el = document.getElementById("screen");
     const text = (el && el.innerText) || "";
-    const input = document.getElementById("withdrawAmount");
-    if (input) { input.value = "1000"; input.dispatchEvent(new Event("input", { bubbles: true })); }
     return {
+      noAmountInput: !document.getElementById("withdrawAmount"),
+      noSubmit: !el.querySelector('[data-action="withdraw-submit"]'),
       noFee: !/1\\.5|Processing fee|Fee 1\\.5/.test(text),
-      receive: (document.getElementById("withdrawReceive") || {}).textContent || "",
-      hasReceive: /1,000/.test((document.getElementById("withdrawReceive") || {}).textContent || ""),
+      adminText: /Payouts are sent by admin/.test(text),
+      manage: Boolean(el.querySelector('[data-nav="bankcards"]')),
     };
   })()`);
-  check("withdraw shows no 1.5% fee", wd.noFee, JSON.stringify(wd));
-  check("withdraw full amount is received", wd.hasReceive, JSON.stringify(wd));
+  check(
+    "withdraw screen only manages payout accounts",
+    wd.noAmountInput && wd.noSubmit && wd.noFee && wd.adminText && wd.manage,
+    JSON.stringify(wd)
+  );
   check("withdraw screen has no JS error", errors.length === 0, errors.join(" | "));
 
   /* 3. Open the buy + withdraw sheets and the confirm modal. */
@@ -328,20 +331,23 @@ try {
   check("buy sheet uses the configured UPI ID", buyUpi.shown && buyUpi.link, JSON.stringify(buyUpi));
   await evaluate(`MP.closeSheet && MP.closeSheet(); MP.closeModal && MP.closeModal(); true`);
 
+  /* Switching payout-account tabs stays error-free and avoids the old flow. */
   errors = [];
   await evaluate(`MP.go("withdraw"); true`);
   await sleep(300);
-  const withdrawOpened = await evaluate(`(() => {
-    const btn = document.querySelector('[data-action="withdraw-submit"]');
-    if (!btn) return "no withdraw button";
-    const amount = document.getElementById("withdrawAmount");
-    if (amount) amount.value = "500";
-    btn.click();
-    return Boolean(document.querySelector(".sheet, .modal"));
+  const withdrawTabs = await evaluate(`(() => {
+    const upiTab = document.querySelector('[data-withdraw-method="upi"]');
+    if (upiTab) upiTab.click();
+    return Boolean(upiTab);
   })()`);
-  await sleep(400);
-  check("withdraw flow opens a confirm sheet", withdrawOpened === true, String(withdrawOpened));
-  check("withdraw flow has no JS error", errors.length === 0, errors.join(" | "));
+  await sleep(300);
+  const upiShown = await evaluate(`(() => {
+    const el = document.getElementById("screen");
+    const text = (el && el.innerText) || "";
+    return /UPI accounts/.test(text) && /uismoke@ybl/.test(text) && !document.getElementById("withdrawAmount");
+  })()`);
+  check("withdraw tabs show the saved payout accounts", withdrawTabs && upiShown, JSON.stringify({ withdrawTabs, upiShown }));
+  check("withdraw screen has no JS error", errors.length === 0, errors.join(" | "));
   await evaluate(`MP.closeSheet && MP.closeSheet(); MP.closeModal && MP.closeModal(); true`);
 
   /* 4. Back office. */
@@ -411,6 +417,48 @@ try {
         upiField.exists && upiField.value === "paytm.s2yxmys@pty" && errors.length === 0,
         JSON.stringify({ upiField, errors })
       );
+
+      errors = [];
+      await evaluate(`document.querySelector('[data-act="nav"][data-view="users"]').click(); true`);
+      await sleep(700);
+      const openedUser = await evaluate(`(() => {
+        const b = document.querySelector('[data-act="open-user"]');
+        if (!b) return false;
+        b.click();
+        return true;
+      })()`);
+      await sleep(700);
+      const userPage = await evaluate(`(() => {
+        const text = (document.querySelector(".content") || {}).innerText || "";
+        return {
+          accounts: /payout accounts/i.test(text),
+          button: Boolean(document.querySelector('[data-act="user-payout"]')),
+          details: /123456789012/.test(text) && /uismoke@ybl/.test(text),
+        };
+      })()`);
+      check(
+        "admin user detail shows payout accounts and Send payout",
+        openedUser && userPage.accounts && userPage.button && userPage.details && errors.length === 0,
+        JSON.stringify({ openedUser, userPage, errors })
+      );
+
+      errors = [];
+      await evaluate(`document.querySelector('[data-act="user-payout"]').click(); true`);
+      await sleep(400);
+      const payoutModal = await evaluate(`(() => {
+        const sel = document.getElementById("payoutCard");
+        return {
+          select: Boolean(sel),
+          options: sel ? sel.options.length : 0,
+          amount: Boolean(document.getElementById("payoutAmount")),
+        };
+      })()`);
+      check(
+        "admin payout modal lists accounts and amount",
+        payoutModal.select && payoutModal.options >= 2 && payoutModal.amount && errors.length === 0,
+        JSON.stringify({ payoutModal, errors })
+      );
+      await evaluate(`document.querySelector('[data-act="modal-close"]').click(); true`);
     }
   } else {
     results.push({ name: "admin checks", ok: true, detail: "skipped (no --admin-phone/--admin-pass)" });

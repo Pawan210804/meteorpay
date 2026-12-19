@@ -3,14 +3,12 @@ const { run, get, all, tx } = require("../db");
 const ledger = require("./ledger");
 const notifications = require("./notifications");
 const team = require("./team");
-const usersService = require("./users");
 const settings = require("./settings");
 const ids = require("../lib/ids");
 const money = require("../lib/money");
 const { errors } = require("../lib/errors");
 
 const HOUR = 3_600_000;
-const DAY = 86_400_000;
 
 const TITLES = {
   buy: "Buy RP",
@@ -305,51 +303,28 @@ function createRecharge(user, { amountUsdt, network, txHash, proof }) {
   });
 }
 
-function createWithdraw(user, { amountRupees, method, cardId, address }) {
-  assertActiveUser(user);
-  const s = settings.load();
+/* Payouts are admin-initiated: the admin picks the customer's saved account and
+ * the amount; RP is debited and the order lands completed in customer history. */
+function payoutByAdmin(user, { amountRupees, cardId }, actor = "system") {
+  if (!user) throw errors.notFound("User not found.");
+  if (user.status === "closed") throw errors.badRequest("This account is closed.");
   const amount = money.toPaise(amountRupees);
-
-  if (amount < s.min_withdraw) throw errors.badRequest(`Minimum withdrawal is ₹${s.min_withdraw / 100}.`);
-  const kind = ["bank", "upi", "usdt"].includes(method) ? method : "bank";
+  if (!Number.isFinite(amount) || amount <= 0) throw errors.badRequest("Enter a valid payout amount.");
+  const s = settings.load();
 
   return tx(() => {
-    guardVelocity(user.id);
     const available = ledger.balance(user.id, "INR", "available");
-    if (amount > available) throw errors.badRequest("Amount exceeds your available balance.");
+    if (amount > available) throw errors.badRequest("Payout exceeds the customer's available RP balance.");
 
-    const lastDay = get(
-      "SELECT COALESCE(SUM(amount), 0) AS s FROM orders WHERE user_id = ? AND type = 'withdraw' AND created_at >= ? AND status != 'rejected'",
-      user.id,
-      Date.now() - DAY
-    );
-    const limits = usersService.userLimits(user);
-    const dailyLimit =
-      limits.withdrawDailyLimit === undefined ? s.withdrawal_daily_limit : Number(limits.withdrawDailyLimit);
-    if (Number(lastDay.s) + amount > dailyLimit) {
-      throw errors.conflict(`Daily withdrawal limit is ₹${(dailyLimit / 100).toLocaleString("en-IN")}.`);
-    }
-
-    let card = null;
-    let payoutRef;
-    if (kind === "usdt") {
-      const addr = String(address || "").trim();
-      if (addr.length < 20) throw errors.badRequest("Enter a valid TRC20 wallet address.");
-      // The admin pays this one by hand, so the address must survive to the
-      // approval screen (payout_ref / meta.ref).
-      payoutRef = addr;
-    } else {
-      if (cardId) card = get("SELECT * FROM cards WHERE id = ? AND user_id = ?", cardId, user.id);
-      if (!card) throw errors.badRequest("Add a payout account first.");
-      // Admins pay by hand, so the full account details must reach the approval screen.
-      payoutRef =
-        card.kind === "upi"
-          ? `${card.holder} · ${card.upi}`
-          : `${card.holder} · ${card.bank} A/c ${card.account_no || "****" + card.number} · IFSC ${card.ifsc}`;
-    }
-
-    const fee = 0;
-    const net = amount;
+    const card = cardId
+      ? get("SELECT * FROM cards WHERE id = ? AND user_id = ? AND status = 'active'", cardId, user.id)
+      : null;
+    if (!card) throw errors.badRequest("Choose an active payout account.");
+    const kind = card.kind === "upi" ? "upi" : "bank";
+    const payoutRef =
+      kind === "upi"
+        ? `${card.holder} · ${card.upi}`
+        : `${card.holder} · ${card.bank} A/c ${card.account_no || "****" + card.number} · IFSC ${card.ifsc}`;
 
     const order = createOrder({
       userId: user.id,
@@ -357,16 +332,17 @@ function createWithdraw(user, { amountRupees, method, cardId, address }) {
       status: "pending",
       amount,
       currency: "INR",
-      fee,
-      net,
+      fee: 0,
+      net: amount,
       rate: s.rate_usdt,
-      method: kind === "usdt" ? "USDT" : kind === "upi" ? "UPI" : "Bank",
+      method: kind === "upi" ? "UPI" : "Bank",
       payoutRef,
       meta: {
-        method: kind === "usdt" ? "USDT" : kind === "upi" ? "UPI" : "Bank",
+        method: kind === "upi" ? "UPI" : "Bank",
         ref: payoutRef,
-        fee: fee / 100,
-        net: net / 100,
+        fee: 0,
+        net: amount / 100,
+        adminPayout: true,
       },
     });
 
@@ -377,8 +353,7 @@ function createWithdraw(user, { amountRupees, method, cardId, address }) {
       orderId: order.id,
     });
 
-    notifications.push(user.id, "Withdrawal requested", `Your withdrawal of ₹${money.fmtInr(amount, 0)} is under review.`, "pending");
-    return order;
+    return approve(order.id, actor);
   });
 }
 
@@ -615,7 +590,7 @@ module.exports = {
   createBuy,
   createSell,
   createRecharge,
-  createWithdraw,
+  payoutByAdmin,
   approve,
   reject,
   listForUser,
