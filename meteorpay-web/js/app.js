@@ -503,22 +503,9 @@
   function renderUpiQr() {
     const box = $("#upiQrBox");
     if (!box) return;
-    // Prefer the receiving account's own uploaded UPI QR; otherwise generate a
-    // payee-only QR (no amount) so it behaves like the account holder's static QR.
-    const custom = MP.buyQr();
-    if (custom) {
-      box.innerHTML = `<img src="${MP.esc(custom)}" alt="Scan to pay with any UPI app" style="width:210px;height:210px;max-width:100%;object-fit:contain;display:block" />`;
-      return;
-    }
-    if (typeof qrcode !== "function") { box.parentNode.style.display = "none"; return; }
-    try {
-      const qr = qrcode(0, "M");
-      qr.addData(`upi://pay?pa=${MP.upiId()}&pn=${encodeURIComponent(MP.upiName())}&cu=INR`);
-      qr.make();
-      box.innerHTML = qr.createSvgTag({ cellSize: 5, margin: 2, alt: "Scan to pay with any UPI app" });
-    } catch (e) {
-      box.parentNode.style.display = "none";
-    }
+    // Admin-uploaded account QR wins; otherwise use the bundled account QR.
+    const src = MP.buyQr() || A("buy/qr.jpg");
+    box.innerHTML = `<img src="${MP.esc(src)}" alt="Scan to pay with any UPI app" style="width:220px;height:auto;max-width:100%;display:block" />`;
   }
 
   function buySubmit() {

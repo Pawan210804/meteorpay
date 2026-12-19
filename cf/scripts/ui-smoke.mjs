@@ -328,18 +328,20 @@ try {
   check("buy flow has no JS error", errors.length === 0, errors.join(" | "));
   const buyUpi = await evaluate(`(() => {
     const text = (document.getElementById("sheetRoot") || {}).innerText || "";
-    const qr = document.querySelector("#upiQrBox svg");
+    const qr = document.querySelector("#upiQrBox img");
+    const src = (qr && qr.getAttribute("src")) || "";
     return {
       shown: /paytm\\.s2yxmys@pty/.test(text),
       payee: /Vishal/.test(text),
       noDeepLink: !document.querySelector("#directUpiBtn, .upi-app-grid, .upi-app-btn"),
-      qr: Boolean(qr && qr.innerHTML.length > 500 && parseInt(qr.getAttribute("width"), 10) >= 140),
+      qr: Boolean(/assets\\/buy\\/qr\\.jpg/.test(src) && qr.complete && qr.naturalWidth > 0),
+      src,
       copy: /Copy UPI ID/.test(text),
     };
   })()`);
   check("buy sheet uses the configured UPI ID and payee name", buyUpi.shown && buyUpi.payee, JSON.stringify(buyUpi));
   check("buy sheet has no deep link buttons", buyUpi.noDeepLink, JSON.stringify(buyUpi));
-  check("buy sheet shows a scannable QR fallback", buyUpi.qr, JSON.stringify(buyUpi));
+  check("buy sheet shows the account holder's QR image", buyUpi.qr, JSON.stringify(buyUpi));
   check("buy sheet keeps Copy UPI ID", buyUpi.copy, JSON.stringify(buyUpi));
   await evaluate(`MP.closeSheet && MP.closeSheet(); MP.closeModal && MP.closeModal(); true`);
 
