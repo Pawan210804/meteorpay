@@ -431,20 +431,57 @@ public class MainActivity extends Activity {
     /* ---------------- system intents ---------------- */
 
     private boolean openOutside(Uri uri) {
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
+        String pkg = upiPackageFor(scheme);
+        if (pkg != null) {
+            // Payment-SDK style: the standard upi://pay data addressed to the
+            // chosen app's package. If the app rejects that, fall back to its own
+            // scheme, then to the plain intent below.
+            String query = uri.getEncodedQuery();
+            Uri upi = Uri.parse("upi://pay" + (query == null || query.isEmpty() ? "" : "?" + query));
+            if (startUpi(pkg, upi)) return true;
+        }
         try {
-            Intent intent = "intent".equalsIgnoreCase(uri.getScheme())
+            Intent intent = "intent".equalsIgnoreCase(scheme)
                     ? Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME)
                     : new Intent(Intent.ACTION_VIEW, uri);
-            // Same categories a browser adds: UPI apps only treat an external
-            // intent as a payable link when it is browsable + default.
-            intent.addCategory(Intent.CATEGORY_BROWSABLE);
-            intent.addCategory(Intent.CATEGORY_DEFAULT);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(intent);
         } catch (Exception ignored) {
-            // No UPI app / no browser installed: stay where we are.
+            // No handler for the scheme: for a generic upi:// link try the known
+            // UPI apps by package so the button never dies silently.
+            if (scheme.equals("upi")) {
+                for (String candidate : UPI_PACKAGES) {
+                    if (startUpi(candidate, uri)) break;
+                }
+            }
         }
         return true;
+    }
+
+    private static final String[] UPI_PACKAGES = {
+            "com.phonepe.app", "com.google.android.apps.nbu.paisa.user",
+            "net.one97.paytm", "in.org.npci.upiapp",
+    };
+
+    private static String upiPackageFor(String scheme) {
+        if (scheme.equals("phonepe")) return "com.phonepe.app";
+        if (scheme.equals("tez") || scheme.equals("gpay")) return "com.google.android.apps.nbu.paisa.user";
+        if (scheme.equals("paytmmp")) return "net.one97.paytm";
+        if (scheme.equals("bhim")) return "in.org.npci.upiapp";
+        return null;
+    }
+
+    private boolean startUpi(String pkg, Uri data) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, data);
+            intent.setPackage(pkg);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     @Override
