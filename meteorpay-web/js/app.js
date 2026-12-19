@@ -497,8 +497,12 @@
     return 0;
   };
 
+  MP.upiId = function () {
+    return (MP.state && MP.state.config && MP.state.config.upi_id) || "paytm.s2yxmys@pty";
+  };
+
   MP.getUpiUrl = function (app, amount) {
-    const pa = "Q015108940@ybl";
+    const pa = MP.upiId();
     const pn = encodeURIComponent("X Pay");
     const tn = encodeURIComponent("X Pay Deposit");
     const am = Number(amount).toFixed(2);
@@ -534,7 +538,7 @@
     const method = MP.ui.payMethod;
     const bonusPct = MP.getBuyBonusPct(amount);
     const bonus = Math.round(amount * (bonusPct / 100));
-    const upi = "Q015108940@ybl";
+    const upi = MP.upiId();
     const acct = "5021 4478 9902 1145";
     const ifsc = "HDFC0002451";
     const selectedApp = MP.ui.selectedUpiApp || "phonepe";
@@ -1410,6 +1414,23 @@
     if (!document.hidden) checkForUpdate(false);
   });
   window.addEventListener("focus", () => checkForUpdate(false));
+
+  /* Keep config (UPI ID, rate) fresh when an admin changes settings. */
+  function refreshPublicConfig() {
+    if (document.hidden || !S.loggedIn || !MP.token || typeof MP.api !== "function") return;
+    MP.api("/config")
+      .then((cfg) => {
+        if (!cfg || typeof cfg !== "object") return;
+        S.config = cfg;
+        if (cfg.rate_usdt) MP.RATE_USDT = cfg.rate_usdt / 100;
+      })
+      .catch(() => {});
+  }
+  setInterval(refreshPublicConfig, 30000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refreshPublicConfig();
+  });
+  window.addEventListener("focus", refreshPublicConfig);
 
   /* ---------------- boot ---------------- */
   function boot() {

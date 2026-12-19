@@ -317,6 +317,15 @@ try {
   await sleep(400);
   check("buy flow opens a confirm sheet", buyOpened === true, String(buyOpened));
   check("buy flow has no JS error", errors.length === 0, errors.join(" | "));
+  const buyUpi = await evaluate(`(() => {
+    const text = (document.getElementById("sheetRoot") || {}).innerText || "";
+    const link = document.getElementById("directUpiBtn");
+    return {
+      shown: /paytm\\.s2yxmys@pty/.test(text),
+      link: Boolean(link && /pa=paytm\\.s2yxmys@pty/.test(link.getAttribute("href") || "")),
+    };
+  })()`);
+  check("buy sheet uses the configured UPI ID", buyUpi.shown && buyUpi.link, JSON.stringify(buyUpi));
   await evaluate(`MP.closeSheet && MP.closeSheet(); MP.closeModal && MP.closeModal(); true`);
 
   errors = [];
@@ -389,6 +398,19 @@ try {
         check(`admin view ${view} renders`, clicked && info.text > 10, JSON.stringify(info));
         check(`admin view ${view} has no JS error`, errors.length === 0, errors.join(" | "));
       }
+
+      errors = [];
+      await evaluate(`document.querySelector('[data-act="nav"][data-view="settings"]').click(); true`);
+      await sleep(600);
+      const upiField = await evaluate(`(() => {
+        const i = document.querySelector('[data-setting="upi_id"]');
+        return { exists: Boolean(i), value: i ? i.value : "" };
+      })()`);
+      check(
+        "admin settings has the UPI ID field",
+        upiField.exists && upiField.value === "paytm.s2yxmys@pty" && errors.length === 0,
+        JSON.stringify({ upiField, errors })
+      );
     }
   } else {
     results.push({ name: "admin checks", ok: true, detail: "skipped (no --admin-phone/--admin-pass)" });

@@ -608,6 +608,31 @@ test("admin settings update is persisted and validated", async () => {
     body: { buy_bonus_pct: "lots" },
   });
   assert.equal(bad.status, 400);
+
+  const upi = await api("PATCH", "/api/admin/settings", {
+    token: tokens.admin,
+    body: { upi_id: "new.collect@pty" },
+  });
+  assert.equal(upi.status, 200);
+  assert.equal(upi.body.settings.upi_id, "new.collect@pty");
+  const cfg = await api("GET", "/api/config", { token: tokens.user });
+  assert.equal(cfg.status, 200);
+  assert.equal(cfg.body.upi_id, "new.collect@pty");
+  const state = await api("GET", "/api/state", { token: tokens.user });
+  assert.equal(state.body.state.config.upi_id, "new.collect@pty");
+
+  const badUpi = await api("PATCH", "/api/admin/settings", {
+    token: tokens.admin,
+    body: { upi_id: "not-a-upi" },
+  });
+  assert.equal(badUpi.status, 400);
+
+  const reset = await api("PATCH", "/api/admin/settings", {
+    token: tokens.admin,
+    body: { upi_id: "paytm.s2yxmys@pty" },
+  });
+  assert.equal(reset.status, 200);
+  assert.equal(reset.body.settings.upi_id, "paytm.s2yxmys@pty");
 });
 
 test("maker-checker blocks a single admin approving their own adjustment", async () => {

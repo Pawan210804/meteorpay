@@ -33,6 +33,7 @@ const DEFAULTS = {
 
   maintenance: false,
   support_email: "support@xpay.app",
+  upi_id: "paytm.s2yxmys@pty",
   brand: "X Pay",
   version: "1.0.0",
 };
@@ -96,6 +97,7 @@ function publicSettings() {
     rebate: { 1: s.rebate_l1, 2: s.rebate_l2, 3: s.rebate_l3 },
     maintenance: s.maintenance,
     support_email: s.support_email,
+    upi_id: s.upi_id,
     version: s.version,
   };
 }

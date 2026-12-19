@@ -888,6 +888,10 @@ router.patch("/settings", requireAuth, requireSuper, (req, res, next) => {
       if (expected === "number" && !Number.isFinite(Number(value))) {
         throw errors.badRequest(`${key} must be a number.`);
       }
+      if (key === "upi_id") {
+        clean[key] = v.upi(value);
+        continue;
+      }
       clean[key] = expected === "number" ? Math.round(Number(value)) : value;
     }
     if (!Object.keys(clean).length) throw errors.badRequest("No valid settings supplied.");
