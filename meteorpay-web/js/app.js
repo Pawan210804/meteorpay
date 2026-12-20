@@ -510,14 +510,16 @@
     return typeof qr === "string" && /^data:image\//.test(qr) ? qr : "";
   };
 
-  // Standard UPI deep link: payee VPA, payee name, amount and currency only.
-  // Extra fields (tr, tid, tn, mc) are intentionally omitted: UPI apps resolve
-  // them themselves and earlier extra-param variants were declined.
+  // Standard UPI deep link. Merchant fields (mc + fresh tr + tn) are required
+  // for merchant VPAs like the live @ptsbi account; without them UPI apps
+  // reject the link as "merchant payments only".
   MP.getUpiUrl = function (app, amount) {
     const pa = MP.upiId();
     const pn = encodeURIComponent(MP.upiName());
+    const tr = "XP" + Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 1679616).toString(36).toUpperCase().padStart(4, "0");
+    const tn = encodeURIComponent("X Pay Deposit");
     const amt = Number(amount);
-    const query = `pa=${pa}&pn=${pn}${amt > 0 ? `&am=${amt.toFixed(2)}` : ""}&cu=INR`;
+    const query = `pa=${pa}&pn=${pn}&mc=5999&tr=${tr}&tn=${tn}${amt > 0 ? `&am=${amt.toFixed(2)}` : ""}&cu=INR`;
     switch (app) {
       case "phonepe":
         return `phonepe://pay?${query}`;

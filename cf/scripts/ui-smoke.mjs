@@ -343,31 +343,39 @@ try {
     };
   })()`);
   check("buy sheet uses the configured UPI ID and payee name", buyUpi.shown && buyUpi.payee, JSON.stringify(buyUpi));
+  const merchantLink = (prefix, pa, pn, am) =>
+    new RegExp(
+      "^" + prefix.replace(/[?]/g, "\\?") + "pa=" + pa.replace(/[.@]/g, "\\$&") + "&pn=" + pn +
+        "&mc=5999&tr=XP[A-Z0-9]+&tn=X%20Pay%20Deposit&am=" + am.replace(".", "\\.") + "&cu=INR$"
+    );
   check(
     "buy sheet has a standard UPI deep link and 5 app choices",
-    buyUpi.href === "upi://pay?pa=paytm.s2yxmys@pty&pn=Vishal&am=100.00&cu=INR" &&
+    merchantLink("upi://pay?", "paytm.s2yxmys@pty", "Vishal", "100.00").test(buyUpi.href) &&
       ["upi", "phonepe", "gpay", "paytm", "bhim"].every((id) => buyUpi.apps.includes(id)),
     JSON.stringify(buyUpi)
   );
   check("buy sheet shows the account holder's QR image", buyUpi.qr, JSON.stringify(buyUpi));
   check("buy sheet keeps Copy UPI ID", buyUpi.copy, JSON.stringify(buyUpi));
 
+  const upiPrefixes = { phonepe: "phonepe://pay?", gpay: "tez://upi/pay?", paytm: "paytmmp://pay?", bhim: "bhim://pay?", upi: "upi://pay?" };
   const upiApps = await evaluate(`(() => {
     const out = {};
     const link = document.getElementById("directUpiBtn");
     const nameEl = document.getElementById("directUpiAppName");
-    for (const [app, prefix] of [["phonepe", "phonepe://pay?"], ["gpay", "tez://upi/pay?"], ["paytm", "paytmmp://pay?"], ["bhim", "bhim://pay?"], ["upi", "upi://pay?"]]) {
+    for (const app of ${JSON.stringify(Object.keys(upiPrefixes))}) {
       const btn = document.querySelector('.upi-app-btn[data-app="' + app + '"]');
       if (btn) btn.click();
       out[app] = {
         href: link ? link.getAttribute("href") : "",
-        prefixOk: Boolean(link && link.getAttribute("href").startsWith(prefix + "pa=paytm.s2yxmys@pty&pn=Vishal&am=100.00&cu=INR")),
         active: Boolean(btn && btn.classList.contains("active")),
         name: nameEl ? nameEl.textContent : "",
       };
     }
     return out;
   })()`);
+  for (const [app, prefix] of Object.entries(upiPrefixes)) {
+    upiApps[app].prefixOk = merchantLink(prefix, "paytm.s2yxmys@pty", "Vishal", "100.00").test(upiApps[app].href);
+  }
   check(
     "each UPI app choice builds its app link with the same payee and amount",
     Object.values(upiApps).every((a) => a.prefixOk && a.active && a.name.length > 0),
@@ -391,7 +399,7 @@ try {
   })()`);
   check(
     "deep link is rebuilt from current config on tap",
-    freshTap === "upi://pay?pa=fresh.tap@ybl&pn=Fresh%20Payee&am=100.00&cu=INR",
+    merchantLink("upi://pay?", "fresh.tap@ybl", "Fresh%20Payee", "100.00").test(freshTap),
     String(freshTap)
   );
   await evaluate(`MP.closeSheet && MP.closeSheet(); MP.closeModal && MP.closeModal(); true`);
@@ -599,7 +607,7 @@ try {
       check(
         "buy sheet shows the admin-updated UPI ID, payee name, QR and deep link",
         customQr.opened === true && uploaded.src === onePixelPng &&
-          uploaded.href === "upi://pay?pa=updated.payee@ybl&pn=Updated%20Payee&am=100.00&cu=INR" &&
+          merchantLink("upi://pay?", "updated.payee@ybl", "Updated%20Payee", "100.00").test(uploaded.href) &&
           uploaded.upiShown && uploaded.payeeShown && errors.length === 0,
         JSON.stringify({ customQr, uploaded: { src: uploaded.src.slice(0, 40), href: uploaded.href, upiShown: uploaded.upiShown, payeeShown: uploaded.payeeShown }, errors })
       );
