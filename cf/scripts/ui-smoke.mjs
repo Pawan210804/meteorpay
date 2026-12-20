@@ -667,6 +667,41 @@ try {
     results.push({ name: "admin checks", ok: true, detail: "skipped (no --admin-phone/--admin-pass)" });
   }
 
+  /* 4b. Landing page: own branding, Download APK CTA and invite code prefill. */
+  errors = [];
+  await goto(`${base}/land/?inviteCode=xpay77`);
+  await waitUntil(`document.readyState === "complete"`);
+  await sleep(300);
+  const landing = await evaluate(`(() => {
+    const card = document.getElementById("inviteCard");
+    const code = document.getElementById("inviteCode");
+    const open = document.getElementById("openInvite");
+    const logo = document.querySelector(".brand img");
+    return {
+      cardShown: Boolean(card && !card.hidden && getComputedStyle(card).display !== "none"),
+      code: code ? code.textContent : "",
+      open: open ? open.getAttribute("href") : "",
+      download: document.querySelectorAll('a[href="/XPay.apk"]').length,
+      logo: Boolean(logo && logo.complete && logo.naturalWidth > 0),
+      sections: document.querySelectorAll("main h2").length,
+      overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+    };
+  })()`);
+  check(
+    "landing page shows X Pay branding, invite code and APK download CTAs",
+    landing.cardShown && landing.code === "XPAY77" && landing.open === "/?ref=XPAY77" &&
+      landing.download >= 4 && landing.logo && landing.sections >= 6 && !landing.overflow &&
+      errors.length === 0,
+    JSON.stringify({ landing, errors })
+  );
+  const apkRes = await fetch(`${base}/XPay.apk`);
+  const apkBuf = new Uint8Array(await apkRes.arrayBuffer());
+  check(
+    "landing APK download is served",
+    apkRes.ok && apkBuf.byteLength > 100000 && apkBuf[0] === 0x50 && apkBuf[1] === 0x4b,
+    `HTTP ${apkRes.status} bytes ${apkBuf.byteLength}`
+  );
+
   /* 5. Auto-update probe answers on this deployment. */
   const versionRes = await fetch(`${base}/version.json?t=${Date.now()}`, {
     headers: { "Cache-Control": "no-cache" },

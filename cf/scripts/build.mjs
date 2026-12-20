@@ -6,7 +6,7 @@
  * src/generated-schema.js (schema.sql as a module, so the Worker can run
  * migrate() without a filesystem).
  */
-import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -58,6 +58,10 @@ cpSync(adminDir, join(publicDir, "admin"), {
     return !SKIP.has(name) && !name.startsWith(".git");
   },
 });
+
+/* 2b. Android APK download for the landing page (not committed to git). */
+const apkPath = join(repo, "android", "XPay.apk");
+if (existsSync(apkPath)) cpSync(apkPath, join(publicDir, "XPay.apk"));
 
 /* Stamp asset URLs with the build id so a new deploy can never reuse old
  * cached JS/CSS, even in a WebView. */
@@ -121,6 +125,15 @@ writeFileSync(
 
 /admin/*
   Cache-Control: no-store
+
+/land
+  Cache-Control: no-cache
+
+/land/*
+  Cache-Control: no-cache
+
+/XPay.apk
+  Cache-Control: no-cache
 `
 );
 
@@ -208,6 +221,9 @@ writeFileSync(
     (rel) =>
       rel === "admin" ||
       rel.startsWith("admin/") ||
+      rel === "land" ||
+      rel.startsWith("land/") ||
+      rel === "XPay.apk" ||
       rel === "_headers" ||
       rel === "_redirects" ||
       rel === "app-bundle.zip"
