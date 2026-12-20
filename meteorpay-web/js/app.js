@@ -510,12 +510,21 @@
     return typeof qr === "string" && /^data:image\//.test(qr) ? qr : "";
   };
 
-  // Standard UPI deep link. Merchant fields (mc + fresh tr + tn) are required
-  // for merchant VPAs like the live @ptsbi account; without them UPI apps
-  // reject the link as "merchant payments only".
+  // UPI apps honor amount-bearing intent links only for verified merchant VPAs
+  // (Paytm for Business @pty here). Personal VPAs such as @ptsbi are declined
+  // by UPI apps ("merchant payments only" / risk policy), so the Buy sheet
+  // uses QR + Copy UPI ID for them instead of a prefilled app link.
+  // shortcut: only @pty VPAs are treated as merchant; upgrade to an admin flag
+  // when another verified merchant handle is onboarded.
+  MP.isMerchantUpi = function (id) {
+    const vpa = String(id || MP.upiId()).trim().toLowerCase();
+    return /@pty$/.test(vpa);
+  };
+
   MP.getUpiUrl = function (app, amount) {
     const pa = MP.upiId();
     const pn = encodeURIComponent(MP.upiName());
+    if (!MP.isMerchantUpi(pa)) return `upi://pay?pa=${pa}&pn=${pn}&cu=INR`;
     const tr = "XP" + Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 1679616).toString(36).toUpperCase().padStart(4, "0");
     const tn = encodeURIComponent("X Pay Deposit");
     const amt = Number(amount);
@@ -562,6 +571,7 @@
     const upi = MP.upiId();
     const acct = "5021 4478 9902 1145";
     const ifsc = "HDFC0002451";
+    const merchantUpi = MP.isMerchantUpi(upi);
     const selectedApp = UPI_APPS.some((a) => a.id === MP.ui.selectedUpiApp) ? MP.ui.selectedUpiApp : "upi";
     const selectedAppObj = UPI_APPS.find((a) => a.id === selectedApp) || UPI_APPS[0];
     const upiUri = MP.getUpiUrl(selectedApp, amount);
@@ -582,6 +592,7 @@
             </div>
             <div class="tiny muted center mt8">Scan this QR with any UPI app and pay <b>₹${MP.fmt(amount, 0)}</b></div>
           </div>
+          ${merchantUpi ? `
           <div class="upi-pay-box mb12">
             <div class="upi-apps-label mb8">Or pay directly with a UPI app:</div>
             <div class="upi-app-grid">
@@ -597,6 +608,13 @@
             </a>
             <div class="tiny muted center mt8">Payee UPI ID, name and amount are pre-filled. Check <b>${MP.esc(MP.upiName())}</b> before paying.</div>
           </div>
+          ` : `
+          <div class="upi-pay-box mb12">
+            <div class="upi-apps-label mb8">Pay with any UPI app:</div>
+            <div class="tiny muted" style="text-align:left;line-height:1.55">Open PhonePe, Google Pay, Paytm or BHIM → <b>Pay to UPI ID</b> → paste the UPI ID below → enter <b>₹${MP.fmt(amount, 0)}</b>.</div>
+          </div>
+          <div class="copy-line mb10"><div><div class="cl-label">Amount to enter</div><div class="cl-value">₹${MP.fmt(amount, 0)}</div></div><button type="button" class="copy-btn" data-copy="${amount}">Copy amount</button></div>
+          `}
           <div class="copy-line mb10"><div><div class="cl-label">UPI ID · ${MP.esc(MP.upiName())}</div><div class="cl-value font-mono">${MP.esc(upi)}</div></div><button type="button" class="copy-btn" data-copy="${MP.esc(upi)}">Copy UPI ID</button></div>
         ` : `
           <div class="copy-line mb8"><div><div class="cl-label">Account name</div><div class="cl-value">X Pay Retail Pvt Ltd</div></div><button class="copy-btn" data-copy="X Pay Retail Pvt Ltd">Copy</button></div>

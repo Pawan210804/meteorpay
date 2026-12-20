@@ -386,7 +386,7 @@ try {
     const cfg = MP.state.config || (MP.state.config = {});
     const oldId = cfg.upi_id;
     const oldName = cfg.upi_name;
-    cfg.upi_id = "fresh.tap@ybl";
+    cfg.upi_id = "fresh.tap@pty";
     cfg.upi_name = "Fresh Payee";
     const link = document.getElementById("directUpiBtn");
     link.addEventListener("click", (e) => e.preventDefault(), { once: true });
@@ -399,10 +399,61 @@ try {
   })()`);
   check(
     "deep link is rebuilt from current config on tap",
-    merchantLink("upi://pay?", "fresh.tap@ybl", "Fresh%20Payee", "100.00").test(freshTap),
+    merchantLink("upi://pay?", "fresh.tap@pty", "Fresh%20Payee", "100.00").test(freshTap),
     String(freshTap)
   );
-  await evaluate(`MP.closeSheet && MP.closeSheet(); MP.closeModal && MP.closeModal(); true`);
+  await evaluate(`MP.closeSheet && MP.closeSheet(); true`);
+  await sleep(200);
+
+  /* Personal VPAs cannot take amount-bearing UPI intent links: show QR + copy steps. */
+  await evaluate(`(() => {
+    const cfg = MP.state.config || (MP.state.config = {});
+    cfg.upi_id = "7080287958@ptsbi";
+    cfg.upi_name = "SIDDHARTH  SHAKYA";
+    MP.go("buy");
+    return true;
+  })()`);
+  await sleep(250);
+  await evaluate(`(() => {
+    const btn = document.querySelector('[data-action="buy-submit"]');
+    if (!btn) return false;
+    const amount = document.getElementById("buyAmount");
+    if (amount) amount.value = "100";
+    document.querySelectorAll("[data-tier]").forEach((b) => b.click());
+    btn.click();
+    return true;
+  })()`);
+  await sleep(350);
+  const personalSheet = await evaluate(`(() => {
+    const text = (document.getElementById("sheetRoot") || {}).innerText || "";
+    const qr = document.querySelector("#upiQrBox img");
+    return {
+      merchant: [MP.isMerchantUpi("paytm.s2yxmys@pty"), MP.isMerchantUpi("7080287958@ptsbi")],
+      noAppLink: !document.getElementById("directUpiBtn") && !document.querySelector(".upi-app-btn"),
+      qr: Boolean(qr && /assets\\/buy\\/qr\\.jpg/.test(qr.getAttribute("src") || "")),
+      copyUpi: /Copy UPI ID/.test(text) && /7080287958@ptsbi/.test(text),
+      steps: /Pay to UPI ID/.test(text) && /Copy amount/.test(text) && /₹100/.test(text),
+      link: MP.getUpiUrl("upi", 100),
+    };
+  })()`);
+  const personalLink = (href) =>
+    /^upi:\/\/pay\?pa=7080287958@ptsbi&pn=SIDDHARTH%20%20SHAKYA&cu=INR$/.test(href);
+  check(
+    "personal UPI ID hides app links and shows QR + copy UPI steps",
+    personalSheet.merchant[0] === true && personalSheet.merchant[1] === false &&
+      personalSheet.noAppLink && personalSheet.qr && personalSheet.copyUpi &&
+      personalSheet.steps && personalLink(personalSheet.link),
+    JSON.stringify(personalSheet)
+  );
+  await evaluate(`(() => {
+    const cfg = MP.state.config || (MP.state.config = {});
+    cfg.upi_id = "paytm.s2yxmys@pty";
+    cfg.upi_name = "Vishal";
+    MP.closeSheet && MP.closeSheet();
+    MP.closeModal && MP.closeModal();
+    return true;
+  })()`);
+  await sleep(150);
 
   /* Switching payout-account tabs stays error-free and avoids the old flow. */
   errors = [];
@@ -555,7 +606,7 @@ try {
         const upi = document.querySelector('[data-setting="upi_id"]');
         const name = document.querySelector('[data-setting="upi_name"]');
         if (!upi || !name) return "no UPI fields";
-        upi.value = "updated.payee@ybl";
+        upi.value = "updated.payee@pty";
         name.value = "Updated Payee";
         const img = document.getElementById("buyQrPreview");
         if (img) { img.src = hidden.value; img.style.display = "block"; }
@@ -600,14 +651,14 @@ try {
         return {
           src: img ? img.getAttribute("src") : "",
           href: link ? link.getAttribute("href") : "",
-          upiShown: /updated\\.payee@ybl/.test(text),
+          upiShown: /updated\\.payee@pty/.test(text),
           payeeShown: /Updated Payee/.test(text),
         };
       })()`);
       check(
         "buy sheet shows the admin-updated UPI ID, payee name, QR and deep link",
         customQr.opened === true && uploaded.src === onePixelPng &&
-          merchantLink("upi://pay?", "updated.payee@ybl", "Updated%20Payee", "100.00").test(uploaded.href) &&
+          merchantLink("upi://pay?", "updated.payee@pty", "Updated%20Payee", "100.00").test(uploaded.href) &&
           uploaded.upiShown && uploaded.payeeShown && errors.length === 0,
         JSON.stringify({ customQr, uploaded: { src: uploaded.src.slice(0, 40), href: uploaded.href, upiShown: uploaded.upiShown, payeeShown: uploaded.payeeShown }, errors })
       );
