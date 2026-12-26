@@ -34,7 +34,7 @@ function ensureTicket(userId) {
       "INSERT INTO support_messages (ticket_id, sender, body, created_at) VALUES (?,?,?,?)",
       ticket.id,
       "bot",
-      `Hi ${String(user.name).split(" ")[0]} 👋 Welcome to MeteorPay Support. How can we help you today?`,
+      `Hi ${String(user.name).split(" ")[0]} 👋 Welcome to X Pay Support. How can we help you today?`,
       Date.now()
     );
   }

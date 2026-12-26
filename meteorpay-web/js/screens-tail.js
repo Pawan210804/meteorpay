@@ -243,7 +243,7 @@
 
         <div class="section">
           <div class="card">
-            <div class="row between"><span class="tiny muted">Official website</span><span class="bold small">xpay.app</span></div>
+            <div class="row between"><span class="tiny muted">Official website</span><a class="bold small" style="color:inherit;text-decoration:none" href="https://xpay.pawanputratravel.in/" target="_blank" rel="noopener">xpay.pawanputratravel.in</a></div>
             <div class="divider"></div>
             <div class="row between"><span class="tiny muted">Support email</span><span class="bold small">help@xpay.app</span></div>
             <div class="divider"></div>

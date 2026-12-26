@@ -859,7 +859,7 @@ router.get("/export/orders.csv", requireAuth, requireFinance, (req, res) => {
   });
   sendCsv(
     res,
-    "meteorpay-orders.csv",
+    "xpay-orders.csv",
     ["order", "created_at", "type", "status", "user", "phone", "amount", "currency", "credit", "fee", "net", "rate", "method", "utr", "payout_ref", "completed_at"],
     rows.map((o) => [
       o.public_id,
@@ -892,7 +892,7 @@ router.get("/export/users.csv", requireAuth, requireFinance, (req, res) => {
   });
   sendCsv(
     res,
-    "meteorpay-users.csv",
+    "xpay-users.csv",
     ["user_id", "name", "phone", "role", "status", "kyc", "rp", "usdt", "locked_rp", "invite_code", "joined", "last_login"],
     rows.map((u) => [
       u.public_id,

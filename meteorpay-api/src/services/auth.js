@@ -96,7 +96,7 @@ function register({ name, phone, email, password, invite }, req) {
         now,
         now
       );
-      notifications.push(userId, "Welcome to MeteorPay 🎉", `Your ₹${bonus / 100} welcome bonus has been added to your RP balance.`, "gift");
+      notifications.push(userId, "Welcome to X Pay 🎉", `Your ₹${bonus / 100} welcome bonus has been added to your RP balance.`, "gift");
     }
 
     const user = get("SELECT * FROM users WHERE id = ?", userId);

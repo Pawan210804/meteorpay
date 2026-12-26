@@ -48,8 +48,8 @@ import java.util.zip.ZipInputStream;
  */
 public class MainActivity extends Activity {
 
-    private static final String HOME = "https://meteorpay-api.ppt-delhi.workers.dev/";
-    private static final String OWN_HOST_SUFFIX = "workers.dev";
+    private static final String HOME = "https://xpay.pawanputratravel.in/";
+    private static final String OWN_HOST_SUFFIX = "xpay.pawanputratravel.in";
     private static final int FILE_CHOOSER = 1001;
     private static final String WWW = "www";
     private static final Pattern VERSION_RE = Pattern.compile("\"version\"\\s*:\\s*\"([^\"]+)\"");

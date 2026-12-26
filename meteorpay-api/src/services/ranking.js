@@ -4,7 +4,7 @@ const { all } = require("../db");
 const DAY = 86_400_000;
 
 function maskName(name) {
-  const parts = String(name || "MeteorPay User").trim().split(/\s+/);
+  const parts = String(name || "X Pay User").trim().split(/\s+/);
   if (parts.length === 1) return parts[0];
   return `${parts[0]} ${parts[parts.length - 1][0]}.`;
 }

@@ -266,9 +266,10 @@
 
   /* ---------------- share ---------------- */
   function inviteLink() {
-    const origin = location.protocol === "http:" || location.protocol === "https:"
+    const live = location.protocol === "http:" || location.protocol === "https:";
+    const origin = live && !/meteorpay/i.test(location.hostname)
       ? location.origin
-      : "https://xpay.app";
+      : "https://xpay.pawanputratravel.in";
     return `${origin}/?ref=${encodeURIComponent(S.user.inviteCode)}`;
   }
   function openShare() {

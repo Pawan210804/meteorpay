@@ -7,7 +7,7 @@ build is downloaded in the background and used from the next app start, so a
 deploy never reloads a screen or clears a half-filled payment form.
 
 - Package: `com.xpay.app`
-- API + updates: `https://meteorpay-api.ppt-delhi.workers.dev/`
+- API + updates: `https://xpay.pawanputratravel.in/`
 - Min Android: 6.0 (API 23) · Target: Android 14 (API 34)
 
 ## Install on a phone
