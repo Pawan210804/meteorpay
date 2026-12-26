@@ -1046,50 +1046,104 @@ test("rejecting a password reset keeps the old password", async () => {
   assert.equal((await api("POST", "/api/auth/login", { body: { phone, password: oldPass } })).status, 200);
 });
 
-test("a matching registered email approves the password reset automatically", async () => {
+test("password reset auto-approve toggle controls whether requests need admin approval", async () => {
   rateBuckets.clear();
   const phone = "9777000155";
   const oldPass = "old-password-123";
-  const autoPass = "auto-password-456";
+  const firstPass = "pending-pass-789";
+  const secondPass = "approved-pass-456";
   const created = await api("POST", "/api/auth/register", {
     body: { name: "Auto User", phone, email: "Auto.User@Example.com", password: oldPass },
   });
   assert.equal(created.status, 201);
   const oldToken = created.body.token;
 
-  // A wrong email first queues a pending request...
+  // Toggle is OFF by default and accepts only true/false; even a matching
+  // registered email waits for the admin until auto-approve is switched on.
+  const defaults = await api("GET", "/api/admin/settings", { token: tokens.admin });
+  assert.equal(defaults.body.settings.auto_approve_password_resets, false);
+  const badSetting = await api("PATCH", "/api/admin/settings", {
+    token: tokens.admin,
+    body: { auto_approve_password_resets: "yes" },
+  });
+  assert.equal(badSetting.status, 400);
+  const forbidden = await api("PATCH", "/api/admin/settings", {
+    token: tokens.finance,
+    body: { auto_approve_password_resets: true },
+  });
+  assert.equal(forbidden.status, 403);
+
+  const matching = await api("POST", "/api/auth/forgot", {
+    body: { phone, email: "auto.user@example.com", password: firstPass },
+  });
+  assert.equal(matching.status, 200);
+  assert.deepEqual(matching.body, { ok: true, approved: false });
+  const listedOff = await api("GET", "/api/admin/password-resets", { token: tokens.admin });
+  assert.equal(listedOff.body.autoApprove, false);
+  const pending = listedOff.body.resets.find((r) => r.phone === phone);
+  assert.ok(pending, "request waits for admin while auto-approve is OFF");
+  assert.equal((await api("POST", "/api/auth/login", { body: { phone, password: oldPass } })).status, 200);
+  assert.equal((await api("POST", "/api/auth/login", { body: { phone, password: firstPass } })).status, 401);
+
+  // Another request replaces the older pending one.
   const wrong = await api("POST", "/api/auth/forgot", {
-    body: { phone, email: "wrong@example.com", password: "pending-pass-789" },
+    body: { phone, email: "wrong@example.com", password: secondPass },
   });
   assert.deepEqual(wrong.body, { ok: true, approved: false });
-  const pending = (await api("GET", "/api/admin/password-resets", { token: tokens.admin })).body.resets.find(
-    (r) => r.phone === phone
-  );
-  assert.ok(pending);
+  const afterReplace = await api("GET", "/api/admin/password-resets", { token: tokens.admin });
+  assert.equal(afterReplace.body.resets.filter((r) => r.phone === phone).length, 1);
 
-  // ...then the matching email (case-insensitive) approves at once.
-  const auto = await api("POST", "/api/auth/forgot", {
-    body: { phone, email: "auto.user@example.com", password: autoPass },
+  // Turning auto-approve ON approves already waiting requests at once.
+  const on = await api("PATCH", "/api/admin/settings", {
+    token: tokens.admin,
+    body: { auto_approve_password_resets: true },
   });
-  assert.equal(auto.status, 200);
-  assert.deepEqual(auto.body, { ok: true, approved: true });
-
-  // The stale pending request is gone and can never overwrite the new password.
-  const after = await api("GET", "/api/admin/password-resets", { token: tokens.admin });
-  assert.ok(!after.body.resets.some((r) => r.phone === phone));
+  assert.equal(on.status, 200);
+  assert.equal(on.body.settings.auto_approve_password_resets, true);
+  const afterOn = await api("GET", "/api/admin/password-resets", { token: tokens.admin });
+  assert.equal(afterOn.body.autoApprove, true);
+  assert.ok(!afterOn.body.resets.some((r) => r.phone === phone), "pending request auto-approved");
   assert.ok(
-    after.body.history.some((r) => r.phone === phone && r.status === "approved" && r.decidedBy === "auto:email"),
+    afterOn.body.history.some(
+      (r) => r.phone === phone && r.status === "approved" && r.decidedBy === "auto:setting"
+    ),
     "auto-approved reset appears in password reset history"
   );
   assert.equal((await api("POST", `/api/admin/password-resets/${pending.id}/approve`, { token: tokens.admin })).status, 404);
-
   assert.equal((await api("GET", "/api/state", { token: oldToken })).status, 401);
   assert.equal((await api("POST", "/api/auth/login", { body: { phone, password: oldPass } })).status, 401);
-  assert.equal((await api("POST", "/api/auth/login", { body: { phone, password: "pending-pass-789" } })).status, 401);
-  const fresh = await api("POST", "/api/auth/login", { body: { phone, password: autoPass } });
+  assert.equal((await api("POST", "/api/auth/login", { body: { phone, password: firstPass } })).status, 401);
+  assert.equal((await api("POST", "/api/auth/login", { body: { phone, password: secondPass } })).status, 200);
+
+  // While ON, a request with any email is approved immediately.
+  const thirdPass = "instant-pass-321";
+  const instant = await api("POST", "/api/auth/forgot", {
+    body: { phone, email: "someone-else@example.com", password: thirdPass },
+  });
+  assert.equal(instant.status, 200);
+  assert.deepEqual(instant.body, { ok: true, approved: true });
+  const fresh = await api("POST", "/api/auth/login", { body: { phone, password: thirdPass } });
   assert.equal(fresh.status, 200);
   const notes = (await api("GET", "/api/state", { token: fresh.body.token })).body.state.notifications || [];
   assert.ok(notes.some((n) => /Password changed/.test(n.title)));
+
+  // Turning auto-approve OFF sends requests back to the admin queue.
+  const off = await api("PATCH", "/api/admin/settings", {
+    token: tokens.admin,
+    body: { auto_approve_password_resets: false },
+  });
+  assert.equal(off.status, 200);
+  assert.equal(off.body.settings.auto_approve_password_resets, false);
+  const fourthPass = "manual-pass-654";
+  const queued = await api("POST", "/api/auth/forgot", {
+    body: { phone, email: "auto.user@example.com", password: fourthPass },
+  });
+  assert.deepEqual(queued.body, { ok: true, approved: false });
+  const listedAgain = await api("GET", "/api/admin/password-resets", { token: tokens.admin });
+  assert.equal(listedAgain.body.autoApprove, false);
+  assert.ok(listedAgain.body.resets.some((r) => r.phone === phone));
+  assert.equal((await api("POST", "/api/auth/login", { body: { phone, password: thirdPass } })).status, 200);
+  assert.equal((await api("POST", "/api/auth/login", { body: { phone, password: fourthPass } })).status, 401);
 });
 
 test("repeated failed logins lock the account temporarily", async () => {

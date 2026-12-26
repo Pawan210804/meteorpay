@@ -48,16 +48,18 @@ router.post("/login", authLimiter, (req, res, next) => {
   }
 });
 
-// Forgot password: a matching registered email approves the reset at once;
-// otherwise it waits for admin approval in the back office.
+// Forgot password: with auto-approve ON the reset applies immediately; with it
+// OFF the request waits in the back office for admin approval or rejection.
 router.post("/forgot", authLimiter, (req, res, next) => {
   try {
     const body = req.body || {};
     const phone = v.phone(body.phone);
-    const email = v.email(body.email, { required: true });
+    v.email(body.email, { required: true });
     const password = v.newPassword(body.password);
-    const result = auth.requestPasswordReset({ phone, email, password });
-    if (result.approved) audit("system", "user.password_reset_auto", result.userId, { via: "email" }, req.ip);
+    const result = auth.requestPasswordReset({ phone, password });
+    if (result.approved) {
+      audit("system", "user.password_reset_auto", result.userId, { via: result.via || "setting" }, req.ip);
+    }
     res.json({ ok: true, approved: result.approved });
   } catch (err) {
     next(err);

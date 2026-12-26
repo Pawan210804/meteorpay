@@ -32,6 +32,7 @@ const DEFAULTS = {
   max_orders_per_hour: 10,
 
   maintenance: false,
+  auto_approve_password_resets: false,
   support_email: "support@xpay.app",
   upi_id: "paytm.s2yxmys@pty",
   // Must match the account holder name registered on upi_id: UPI apps and

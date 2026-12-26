@@ -1,5 +1,5 @@
 "use strict";
-const { run, get, tx } = require("../db");
+const { run, get, all, tx } = require("../db");
 const { hashPassword, verifyPassword, burnPasswordCheck, signToken } = require("../lib/crypto");
 const { errors } = require("../lib/errors");
 const { publicId, sessionId, inviteCode } = require("../lib/ids");
@@ -166,18 +166,16 @@ function revokeOthers(userId, keepSid) {
   );
 }
 
-/* The customer picks a new password. If the supplied email matches the one on
- * the account, the reset is approved automatically; otherwise it waits for an
- * admin to verify the customer. Unknown numbers and wrong emails get the same
- * pending answer. Only the hash is stored, never the plain password. */
-function requestPasswordReset({ phone, email, password }) {
+/* The customer picks a new password. When the admin has switched on
+ * auto-approve every reset is applied at once; otherwise it waits for an
+ * admin to approve or reject it. Unknown numbers get the same pending answer.
+ * Only the hash is stored, never the plain password. */
+function requestPasswordReset({ phone, password }) {
   const passwordHash = hashPassword(String(password));
   const user = users.findByPhone(phone);
   if (!user || user.status !== "active") return { approved: false };
 
-  const registered = String(user.email || "").trim().toLowerCase();
-  const supplied = String(email || "").trim().toLowerCase();
-  if (registered && supplied === registered) {
+  if (settings.one("auto_approve_password_resets")) {
     tx(() => {
       run("UPDATE users SET password_hash = ? WHERE id = ?", passwordHash, user.id);
       // Old pending requests must not be able to overwrite the new password later.
@@ -191,17 +189,17 @@ function requestPasswordReset({ phone, email, password }) {
         "approved",
         now,
         now,
-        "auto:email"
+        "auto:setting"
       );
       revokeAll(user.id);
     });
     notifications.push(
       user.id,
       "Password changed",
-      "Your password was reset using your registered email. If this wasn't you, contact support immediately.",
+      "Your password reset was approved automatically by X Pay. If this wasn't you, contact support immediately.",
       "security"
     );
-    return { approved: true, userId: user.public_id };
+    return { approved: true, userId: user.public_id, via: "setting" };
   }
 
   tx(() => {
@@ -217,4 +215,39 @@ function requestPasswordReset({ phone, email, password }) {
   return { approved: false };
 }
 
-module.exports = { register, login, adminLogin, logout, revokeAll, revokeOthers, issueSession, requestPasswordReset };
+/* Called when admin switches auto-approve ON: any requests already waiting
+ * are approved immediately so the admin does not have to clear them by hand. */
+function approvePendingPasswordResets(decidedBy = "auto:setting") {
+  const pending = all("SELECT * FROM password_resets WHERE status = 'pending' ORDER BY id");
+  for (const request of pending) {
+    tx(() => {
+      run("UPDATE users SET password_hash = ? WHERE id = ?", request.password_hash, request.user_id);
+      run(
+        "UPDATE password_resets SET status = 'approved', decided_at = ?, decided_by = ? WHERE id = ?",
+        Date.now(),
+        decidedBy,
+        request.id
+      );
+      revokeAll(request.user_id);
+    });
+    notifications.push(
+      request.user_id,
+      "Password changed",
+      "Your password reset was approved automatically by X Pay. Sign in with the new password you chose.",
+      "security"
+    );
+  }
+  return pending;
+}
+
+module.exports = {
+  register,
+  login,
+  adminLogin,
+  logout,
+  revokeAll,
+  revokeOthers,
+  issueSession,
+  requestPasswordReset,
+  approvePendingPasswordResets,
+};

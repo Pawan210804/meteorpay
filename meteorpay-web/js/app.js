@@ -406,8 +406,9 @@
     }
   }
 
-  /* Forgot password: the customer picks the new password here; support verifies
-     them on Telegram and approves it from the back office before it works. */
+  /* Forgot password: the customer picks the new password here. If admin has
+     auto-approve on it applies at once; otherwise support verifies them on
+     Telegram and approves or rejects it from the back office. */
   function openForgotSheet() {
     const phone = (($("#authPhone") || {}).value || "").replace(/\D/g, "").slice(0, 10);
     openSheet(sheetWrap({
@@ -432,7 +433,7 @@
           </div>
           <div class="form-error" id="forgotError"></div>
           <button class="btn btn-primary btn-block mt8" type="submit">Reset password</button>
-          <div class="tiny muted mt12" style="text-align:center;line-height:1.6">If this email matches the one on your account, your password changes immediately. Otherwise support verifies you on Telegram @Xpayofficial0.</div>
+          <div class="tiny muted mt12" style="text-align:center;line-height:1.6">If auto-approve is on, your password changes immediately. Otherwise our team verifies you on Telegram @Xpayofficial0 before it works.</div>
         </form>`,
     }));
   }
@@ -458,7 +459,7 @@
           openModal(modalWrap(`
             <div class="badge-icon" style="margin:0 auto 12px;width:54px;height:54px;border-radius:18px">${MP.icon("check", 26)}</div>
             <div class="modal-title">Password changed</div>
-            <div class="modal-sub">Your registered email matched, so your password was reset automatically. Sign in with your new password.</div>
+            <div class="modal-sub">Your password reset was approved automatically. Sign in with your new password.</div>
             <button class="btn btn-primary btn-block mt16" data-close-modal>Go to login</button>
           `));
           return;
@@ -466,7 +467,7 @@
         openModal(modalWrap(`
           <div class="badge-icon" style="margin:0 auto 12px;width:54px;height:54px;border-radius:18px">${MP.icon("telegram", 24)}</div>
           <div class="modal-title">Request sent</div>
-          <div class="modal-sub">The email did not match our records, so support needs to verify you. Message <b>@Xpayofficial0</b> on Telegram from your registered number. Once approved, sign in with your new password.</div>
+          <div class="modal-sub">Your reset request is waiting for approval. Message <b>@Xpayofficial0</b> on Telegram from your registered number. Once approved, sign in with your new password.</div>
           <a class="btn btn-primary btn-block mt16" href="https://t.me/Xpayofficial0" target="_blank" rel="noopener">Open Telegram support</a>
           <button class="btn btn-ghost btn-block mt4" data-close-modal>Close</button>
         `));

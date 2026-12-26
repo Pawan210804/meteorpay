@@ -368,7 +368,7 @@ router.get("/password-resets", requireAuth, requireSuper, (req, res) => {
   const history = all(
     `${select} WHERE r.status != 'pending' ORDER BY COALESCE(r.decided_at, r.created_at) DESC, r.id DESC LIMIT 50`
   );
-  res.json({ resets, history });
+  res.json({ resets, history, autoApprove: !!settings.one("auto_approve_password_resets") });
 });
 
 router.post("/password-resets/:id/approve", requireAuth, requireSuper, (req, res, next) => {
@@ -944,10 +944,27 @@ router.patch("/settings", requireAuth, requireSuper, (req, res, next) => {
         clean[key] = qr;
         continue;
       }
+      if (key === "auto_approve_password_resets") {
+        if (typeof value !== "boolean") throw errors.badRequest("auto_approve_password_resets must be true or false.");
+        clean[key] = value;
+        continue;
+      }
       clean[key] = expected === "number" ? Math.round(Number(value)) : value;
     }
     if (!Object.keys(clean).length) throw errors.badRequest("No valid settings supplied.");
     settings.setMany(clean);
+    if (clean.auto_approve_password_resets === true) {
+      for (const request of auth.approvePendingPasswordResets("auto:setting")) {
+        const user = get("SELECT public_id FROM users WHERE id = ?", request.user_id);
+        audit(
+          req.user.public_id,
+          "user.password_reset_approved",
+          user ? user.public_id : null,
+          { request: request.id, via: "auto_setting" },
+          req.ip
+        );
+      }
+    }
     audit(req.user.public_id, "settings.update", "platform", clean, req.ip);
     res.json({ settings: settings.load() });
   } catch (err) {

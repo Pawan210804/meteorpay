@@ -697,15 +697,32 @@
 
   /* ---------------- password reset requests ---------------- */
   function resetsView() {
-    const d = S.data.resets || { resets: [], history: [] };
+    const d = S.data.resets || { resets: [], history: [], autoApprove: false };
     const list = d.resets || [];
     const history = d.history || [];
+    const auto = !!d.autoApprove;
     return `
+      <div class="card pad" style="margin-bottom:16px">
+        <div class="row wrap" style="gap:12px;align-items:center">
+          <div class="grow" style="min-width:260px">
+            <h3 style="margin:0">Password reset auto-approve: ${auto ? "ON" : "OFF"}</h3>
+            <div class="small muted mt8" style="line-height:1.6">
+              ${
+                auto
+                  ? "Every customer forgot-password request is approved automatically. No requests wait for you."
+                  : "Every customer forgot-password request waits here until you approve or reject it. Nothing changes until you decide."
+              }
+            </div>
+          </div>
+          <button class="btn ${auto ? "red" : "green"}" data-act="toggle-reset-auto" data-next="${auto ? "false" : "true"}">
+            ${auto ? "Turn OFF" : "Turn ON"}
+          </button>
+        </div>
+      </div>
       <div class="card pad">
         <h3>Customer password reset requests</h3>
         <div class="small muted" style="margin:6px 0 12px;line-height:1.6">
-          A customer who forgot their password picks a new one in the app. If they enter their registered email it is approved automatically;
-          requests with a different email wait here. Nothing changes until you approve it.
+          A customer who forgot their password picks a new one in the app; with auto-approve OFF the request waits here.
           Verify the person first (Telegram support chat from their registered number).
           Approving signs them out everywhere and switches them to the new password they chose.
         </div>
@@ -754,7 +771,7 @@
                 <td class="mono">${esc(r.phone)}</td>
                 <td class="mono">${esc(r.email || "—")}</td>
                 <td>${badge(r.status)}</td>
-                <td class="mono small">${esc(r.decidedBy === "auto:email" ? "Auto (email match)" : r.decidedBy || "—")}</td>
+                <td class="mono small">${esc(r.decidedBy === "auto:email" ? "Auto (email match)" : r.decidedBy === "auto:setting" ? "Auto (auto-approve ON)" : r.decidedBy || "—")}</td>
                 <td class="nowrap muted">${dt(r.decidedAt)}</td>
               </tr>`
                     )
@@ -1701,6 +1718,18 @@
         toast(err.message, true);
       }
       return render();
+    }
+
+    if (act === "toggle-reset-auto") {
+      const next = el.dataset.next === "true";
+      try {
+        await api("/settings", { method: "PATCH", body: { auto_approve_password_resets: next } });
+        toast(next ? "Auto-approve is ON" : "Auto-approve is OFF");
+        await go("resets");
+      } catch (err) {
+        toast(err.message, true);
+      }
+      return;
     }
 
     if (act === "reset-approve") {
