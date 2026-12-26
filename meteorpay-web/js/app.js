@@ -269,7 +269,7 @@
     const live = location.protocol === "http:" || location.protocol === "https:";
     const origin = live && !/meteorpay/i.test(location.hostname)
       ? location.origin
-      : "https://xpay.pawanputratravel.in";
+      : "https://xpay-app.pages.dev";
     return `${origin}/?ref=${encodeURIComponent(S.user.inviteCode)}`;
   }
   function openShare() {

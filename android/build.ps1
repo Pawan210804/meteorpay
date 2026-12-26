@@ -27,7 +27,7 @@ Write-Host "[0/7] packing the web app into assets/www"
 $assetsWww = Join-Path $root "assets\www"
 Remove-Item -Recurse -Force (Join-Path $root "assets") -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $assetsWww | Out-Null
-Get-ChildItem $public -Force | Where-Object { $_.Name -notin @("admin", "_headers", "_redirects", "app-bundle.zip") } | ForEach-Object {
+Get-ChildItem $public -Force | Where-Object { $_.Name -notin @("admin", "_headers", "_redirects", "app-bundle.zip", "XPay.apk") } | ForEach-Object {
     Copy-Item $_.FullName (Join-Path $assetsWww $_.Name) -Recurse -Force
 }
 

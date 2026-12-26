@@ -1,7 +1,7 @@
 /**
- * X Pay branded origin: proxies every request to the live Worker so the same
- * app, API, admin panel, landing page and APK work at https://xpay.ppt-delhi.workers.dev
- * without moving the Durable Object database or breaking existing APK installs.
+ * X Pay branded origin (Cloudflare Pages): proxies every request to the live
+ * Worker so the app, API, admin panel, landing page and APK work at
+ * https://xpay-app.pages.dev without moving the Durable Object database.
  */
 const UPSTREAM = "https://meteorpay-api.ppt-delhi.workers.dev";
 
