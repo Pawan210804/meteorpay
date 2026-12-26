@@ -337,7 +337,8 @@ try {
       payee: /Vishal/.test(text),
       apps,
       href: link ? link.getAttribute("href") : "",
-      qr: Boolean(/assets\\/buy\\/qr\\.jpg/.test(src) && qr.complete && qr.naturalWidth > 0),
+      qr: Boolean(/^data:image\\/gif;base64,[A-Za-z0-9+/=]+$/.test(src) && qr.complete && qr.naturalWidth > 0),
+      qrUri: typeof MP.upiQrUri === "function" ? MP.upiQrUri() : "",
       src,
       copy: /Copy UPI ID/.test(text),
     };
@@ -354,7 +355,11 @@ try {
       ["upi", "phonepe", "gpay", "paytm", "bhim"].every((id) => buyUpi.apps.includes(id)),
     JSON.stringify(buyUpi)
   );
-  check("buy sheet shows the account holder's QR image", buyUpi.qr, JSON.stringify(buyUpi));
+  check(
+    "buy sheet shows a QR generated from the configured UPI ID and payee name",
+    buyUpi.qr && buyUpi.qrUri === "upi://pay?pa=paytm.s2yxmys@pty&pn=Vishal&cu=INR",
+    JSON.stringify(buyUpi)
+  );
   check("buy sheet keeps Copy UPI ID", buyUpi.copy, JSON.stringify(buyUpi));
 
   const upiPrefixes = { phonepe: "phonepe://pay?", gpay: "tez://upi/pay?", paytm: "paytmmp://pay?", bhim: "bhim://pay?", upi: "upi://pay?" };
@@ -430,7 +435,8 @@ try {
     return {
       merchant: [MP.isMerchantUpi("paytm.s2yxmys@pty"), MP.isMerchantUpi("7080287958@ptsbi")],
       noAppLink: !document.getElementById("directUpiBtn") && !document.querySelector(".upi-app-btn"),
-      qr: Boolean(qr && /assets\\/buy\\/qr\\.jpg/.test(qr.getAttribute("src") || "")),
+      qr: Boolean(qr && (qr.getAttribute("src") || "").startsWith("data:image/gif;base64,") && qr.complete && qr.naturalWidth > 0),
+      qrUri: typeof MP.upiQrUri === "function" ? MP.upiQrUri() : "",
       copyUpi: /Copy UPI ID/.test(text) && /7080287958@ptsbi/.test(text),
       steps: /Pay to UPI ID/.test(text) && /Copy amount/.test(text) && /₹100/.test(text),
       link: MP.getUpiUrl("upi", 100),
@@ -442,6 +448,7 @@ try {
     "personal UPI ID hides app links and shows QR + copy UPI steps",
     personalSheet.merchant[0] === true && personalSheet.merchant[1] === false &&
       personalSheet.noAppLink && personalSheet.qr && personalSheet.copyUpi &&
+      personalSheet.qrUri === "upi://pay?pa=7080287958@ptsbi&pn=SIDDHARTH%20%20SHAKYA&cu=INR" &&
       personalSheet.steps && personalLink(personalSheet.link),
     JSON.stringify(personalSheet)
   );

@@ -499,17 +499,39 @@
   };
 
   MP.upiId = function () {
-    return (MP.state && MP.state.config && MP.state.config.upi_id) || "paytm.s2yxmys@pty";
+    return (MP.state && MP.state.config && MP.state.config.upi_id) || "";
   };
 
   MP.upiName = function () {
-    return (MP.state && MP.state.config && MP.state.config.upi_name) || "Vishal";
+    return (MP.state && MP.state.config && MP.state.config.upi_name) || "";
   };
 
   MP.buyQr = function () {
     const qr = MP.state && MP.state.config && MP.state.config.buy_qr;
     return typeof qr === "string" && /^data:image\//.test(qr) ? qr : "";
   };
+
+  // UPI URI encoded into the auto-generated QR; uses the current backend UPI ID/name.
+  MP.upiQrUri = function () {
+    const pa = MP.upiId().trim();
+    const pn = encodeURIComponent(MP.upiName().trim());
+    return `upi://pay?pa=${pa}&pn=${pn}&cu=INR`;
+  };
+
+  function upiQrDataUrl() {
+    if (typeof qrcode !== "function") return "";
+    try {
+      if (qrcode.stringToBytesFuncs && qrcode.stringToBytesFuncs["UTF-8"]) {
+        qrcode.stringToBytes = qrcode.stringToBytesFuncs["UTF-8"];
+      }
+      const qr = qrcode(0, "M");
+      qr.addData(MP.upiQrUri());
+      qr.make();
+      return qr.createDataURL(6, 12);
+    } catch (e) {
+      return "";
+    }
+  }
 
   // UPI apps honor amount-bearing intent links only for verified merchant VPAs
   // (Paytm for Business @pty here). Personal VPAs such as @ptsbi are declined
@@ -547,9 +569,11 @@
   function renderUpiQr() {
     const box = $("#upiQrBox");
     if (!box) return;
-    // Admin-uploaded account QR wins; otherwise use the bundled account QR.
-    const src = MP.buyQr() || A("buy/qr.jpg");
-    box.innerHTML = `<img src="${MP.esc(src)}" alt="Scan to pay with any UPI app" style="width:220px;height:auto;max-width:100%;display:block" />`;
+    // Admin-uploaded QR wins; otherwise generate one from the current backend UPI ID and payee name.
+    const src = MP.buyQr() || upiQrDataUrl();
+    box.innerHTML = src
+      ? `<img src="${MP.esc(src)}" alt="Scan to pay with any UPI app" style="width:220px;height:auto;max-width:100%;display:block" />`
+      : `<div class="small muted" style="width:220px;padding:18px;text-align:center">QR unavailable - use Copy UPI ID below.</div>`;
   }
 
   function buySubmit() {

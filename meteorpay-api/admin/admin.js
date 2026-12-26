@@ -1391,7 +1391,7 @@
             <div class="grow" style="min-width:240px;max-width:520px">
               <input type="hidden" data-setting="buy_qr" value="${esc(s.buy_qr || "")}" />
               <input id="buyQrFile" type="file" accept="image/png,image/jpeg,image/webp" class="input" style="padding:6px" />
-              <div class="small muted mt8">Upload the receiving account's own UPI QR (from Paytm/PhonePe/GPay "Receive money"). Customers scan it and enter the amount in their UPI app. Leave empty to auto-generate from the UPI ID.</div>
+              <div class="small muted mt8">Upload the receiving account's own UPI QR (from Paytm/PhonePe/GPay "Receive money"). Customers scan it and enter the amount in their UPI app. If empty, the app auto-generates the QR from the UPI ID and payee name above.</div>
               <button type="button" class="btn sm mt8" data-act="clear-buy-qr">Remove uploaded QR</button>
             </div>
           </div>
