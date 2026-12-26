@@ -335,8 +335,22 @@ router.post("/users/:id/password", requireAuth, requireSuper, (req, res, next) =
     const given = String((req.body && req.body.password) || "");
     const password = given ? v.newPassword(given) : crypto.randomBytes(9).toString("base64url");
 
-    run("UPDATE users SET password_hash = ? WHERE id = ?", hashPassword(password), user.id);
-    auth.revokeAll(user.id);
+    const passwordHash = hashPassword(password);
+    const now = Date.now();
+    tx(() => {
+      run("UPDATE users SET password_hash = ? WHERE id = ?", passwordHash, user.id);
+      run(
+        `INSERT INTO password_resets (user_id, password_hash, status, created_at, decided_at, decided_by)
+         VALUES (?,?,?,?,?,?)`,
+        user.id,
+        passwordHash,
+        "approved",
+        now,
+        now,
+        req.user.public_id
+      );
+      auth.revokeAll(user.id);
+    });
     audit(req.user.public_id, "user.password_reset", user.public_id, { generated: !given }, req.ip);
     res.json({ ok: true, generated: !given, password: given ? null : password });
   } catch (err) {
@@ -347,12 +361,14 @@ router.post("/users/:id/password", requireAuth, requireSuper, (req, res, next) =
 /* ---------------- customer password reset requests ---------------- */
 
 router.get("/password-resets", requireAuth, requireSuper, (req, res) => {
-  const resets = all(
-    `SELECT r.id, r.created_at AS requestedAt, u.public_id AS userId, u.name, u.phone, u.email, u.status AS userStatus
-       FROM password_resets r JOIN users u ON u.id = r.user_id
-      WHERE r.status = 'pending' ORDER BY r.id DESC LIMIT 100`
+  const select = `SELECT r.id, r.status, r.created_at AS requestedAt, r.decided_at AS decidedAt, r.decided_by AS decidedBy,
+                         u.public_id AS userId, u.name, u.phone, u.email, u.status AS userStatus
+                    FROM password_resets r JOIN users u ON u.id = r.user_id`;
+  const resets = all(`${select} WHERE r.status = 'pending' ORDER BY r.id DESC LIMIT 100`);
+  const history = all(
+    `${select} WHERE r.status != 'pending' ORDER BY COALESCE(r.decided_at, r.created_at) DESC, r.id DESC LIMIT 50`
   );
-  res.json({ resets });
+  res.json({ resets, history });
 });
 
 router.post("/password-resets/:id/approve", requireAuth, requireSuper, (req, res, next) => {

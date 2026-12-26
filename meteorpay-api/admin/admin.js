@@ -697,8 +697,9 @@
 
   /* ---------------- password reset requests ---------------- */
   function resetsView() {
-    const d = S.data.resets || { resets: [] };
+    const d = S.data.resets || { resets: [], history: [] };
     const list = d.resets || [];
+    const history = d.history || [];
     return `
       <div class="card pad">
         <h3>Customer password reset requests</h3>
@@ -730,6 +731,35 @@
                     )
                     .join("")
                 : `<tr><td colspan="6" class="empty">No pending reset requests</td></tr>`
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="card pad mt16">
+        <h3>Recent password resets</h3>
+        <div class="small muted" style="margin:6px 0 12px;line-height:1.6">
+          Auto-approved customer requests, handled requests and admin-initiated resets from a user page.
+        </div>
+        <table>
+          <thead><tr><th>Requested</th><th>Customer</th><th>Phone</th><th>Email</th><th>Status</th><th>Handled by</th><th>Decided</th></tr></thead>
+          <tbody>
+            ${
+              history.length
+                ? history
+                    .map(
+                      (r) => `
+              <tr>
+                <td class="nowrap muted">${dt(r.requestedAt)}</td>
+                <td><b>${esc(r.name)}</b><div class="small muted mono">${esc(r.userId)}</div></td>
+                <td class="mono">${esc(r.phone)}</td>
+                <td class="mono">${esc(r.email || "—")}</td>
+                <td>${badge(r.status)}</td>
+                <td class="mono small">${esc(r.decidedBy === "auto:email" ? "Auto (email match)" : r.decidedBy || "—")}</td>
+                <td class="nowrap muted">${dt(r.decidedAt)}</td>
+              </tr>`
+                    )
+                    .join("")
+                : `<tr><td colspan="7" class="empty">No password resets yet</td></tr>`
             }
           </tbody>
         </table>

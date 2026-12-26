@@ -769,6 +769,11 @@ test("admin can freeze, unfreeze and reset a password", async () => {
   assert.equal(reset.body.generated, true);
   assert.ok(reset.body.password.length >= 8);
   assert.equal((await api("GET", "/api/state", { token: tokens.trader })).status, 401);
+  const resetHistory = await api("GET", "/api/admin/password-resets", { token: tokens.admin });
+  assert.ok(
+    resetHistory.body.history.some((r) => r.phone === "9812345678" && r.status === "approved"),
+    "admin reset appears in password reset history"
+  );
 
   const newLogin = await api("POST", "/api/auth/login", {
     body: { phone: "9812345678", password: reset.body.password },
@@ -1072,6 +1077,10 @@ test("a matching registered email approves the password reset automatically", as
   // The stale pending request is gone and can never overwrite the new password.
   const after = await api("GET", "/api/admin/password-resets", { token: tokens.admin });
   assert.ok(!after.body.resets.some((r) => r.phone === phone));
+  assert.ok(
+    after.body.history.some((r) => r.phone === phone && r.status === "approved" && r.decidedBy === "auto:email"),
+    "auto-approved reset appears in password reset history"
+  );
   assert.equal((await api("POST", `/api/admin/password-resets/${pending.id}/approve`, { token: tokens.admin })).status, 404);
 
   assert.equal((await api("GET", "/api/state", { token: oldToken })).status, 401);
