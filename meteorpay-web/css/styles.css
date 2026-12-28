@@ -657,7 +657,7 @@ textarea.input:focus { border-color: var(--primary); }
 .upi-app-btn {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
   background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 8px 2px;
-  cursor: pointer; transition: all .15s ease; min-width: 0;
+  cursor: pointer; transition: all .15s ease; min-width: 0; text-decoration: none; color: inherit;
 }
 .upi-app-btn:active { transform: scale(.95); }
 .upi-app-btn.active {

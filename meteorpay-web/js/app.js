@@ -534,10 +534,8 @@
     }
   }
 
-  // UPI apps honor amount-bearing intent links only for verified merchant VPAs
-  // (Paytm for Business @pty here). Personal VPAs such as @ptsbi are declined
-  // by UPI apps ("merchant payments only" / risk policy), so the Buy sheet
-  // uses QR + Copy UPI ID for them instead of a prefilled app link.
+  // Only @pty handles are merchant VPAs, so only they get a merchant category
+  // code; personal VPAs use a plain P2P intent with the same payee and amount.
   // shortcut: only @pty VPAs are treated as merchant; upgrade to an admin flag
   // when another verified merchant handle is onboarded.
   MP.isMerchantUpi = function (id) {
@@ -548,11 +546,11 @@
   MP.getUpiUrl = function (app, amount) {
     const pa = MP.upiId();
     const pn = encodeURIComponent(MP.upiName());
-    if (!MP.isMerchantUpi(pa)) return `upi://pay?pa=${pa}&pn=${pn}&cu=INR`;
     const tr = "XP" + Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 1679616).toString(36).toUpperCase().padStart(4, "0");
     const tn = encodeURIComponent("X Pay Deposit");
     const amt = Number(amount);
-    const query = `pa=${pa}&pn=${pn}&mc=5999&tr=${tr}&tn=${tn}${amt > 0 ? `&am=${amt.toFixed(2)}` : ""}&cu=INR`;
+    const mc = MP.isMerchantUpi(pa) ? "&mc=5999" : "";
+    const query = `pa=${pa}&pn=${pn}${mc}&tr=${tr}&tn=${tn}${amt > 0 ? `&am=${amt.toFixed(2)}` : ""}&cu=INR`;
     switch (app) {
       case "phonepe":
         return `phonepe://pay?${query}`;
@@ -597,7 +595,6 @@
     const upi = MP.upiId();
     const acct = "5021 4478 9902 1145";
     const ifsc = "HDFC0002451";
-    const merchantUpi = MP.isMerchantUpi(upi);
     const selectedApp = UPI_APPS.some((a) => a.id === MP.ui.selectedUpiApp) ? MP.ui.selectedUpiApp : "upi";
     const selectedAppObj = UPI_APPS.find((a) => a.id === selectedApp) || UPI_APPS[0];
     const upiUri = MP.getUpiUrl(selectedApp, amount);
@@ -618,29 +615,22 @@
             </div>
             <div class="tiny muted center mt8">Scan this QR with any UPI app and pay <b>₹${MP.fmt(amount, 0)}</b></div>
           </div>
-          ${merchantUpi ? `
           <div class="upi-pay-box mb12">
-            <div class="upi-apps-label mb8">Or pay directly with a UPI app:</div>
+            <div class="upi-apps-label mb8">Pay with any UPI app:</div>
             <div class="upi-app-grid">
               ${UPI_APPS.map((a) => `
-                <button type="button" class="upi-app-btn ${a.id === selectedApp ? "active" : ""}" data-action="select-upi-app" data-app="${a.id}">
+                <a class="upi-app-btn ${a.id === selectedApp ? "active" : ""}" href="${MP.esc(MP.getUpiUrl(a.id, amount))}" data-action="select-upi-app" data-app="${a.id}">
                   <span class="upi-app-logo ${a.cls}">${a.short}</span>
                   <span class="upi-app-name">${a.name}</span>
-                </button>
+                </a>
               `).join("")}
             </div>
+            <div class="tiny muted center mt8">Tap an app logo to open it with payee, UPI ID and amount filled.</div>
             <a id="directUpiBtn" class="btn btn-primary btn-block mt10 direct-pay-btn" href="${MP.esc(upiUri)}">
               ${MP.icon("arrowUpRight", 16)} <span>Pay via <b id="directUpiAppName">${selectedAppObj.name}</b></span>
             </a>
             <div class="tiny muted center mt8">Payee UPI ID, name and amount are pre-filled. Check <b>${MP.esc(MP.upiName())}</b> before paying.</div>
           </div>
-          ` : `
-          <div class="upi-pay-box mb12">
-            <div class="upi-apps-label mb8">Pay with any UPI app:</div>
-            <div class="tiny muted" style="text-align:left;line-height:1.55">Open PhonePe, Google Pay, Paytm or BHIM → <b>Pay to UPI ID</b> → paste the UPI ID below → enter <b>₹${MP.fmt(amount, 0)}</b>.</div>
-          </div>
-          <div class="copy-line mb10"><div><div class="cl-label">Amount to enter</div><div class="cl-value">₹${MP.fmt(amount, 0)}</div></div><button type="button" class="copy-btn" data-copy="${amount}">Copy amount</button></div>
-          `}
           <div class="copy-line mb10"><div><div class="cl-label">UPI ID · ${MP.esc(MP.upiName())}</div><div class="cl-value font-mono">${MP.esc(upi)}</div></div><button type="button" class="copy-btn" data-copy="${MP.esc(upi)}">Copy UPI ID</button></div>
         ` : `
           <div class="copy-line mb8"><div><div class="cl-label">Account name</div><div class="cl-value">X Pay Retail Pvt Ltd</div></div><button class="copy-btn" data-copy="X Pay Retail Pvt Ltd">Copy</button></div>
@@ -1195,6 +1185,7 @@
         if (link) link.href = MP.getUpiUrl(appObj.id, MP.ui.pendingAmount);
         const nameEl = $("#directUpiAppName");
         if (nameEl) nameEl.textContent = appObj.name;
+        if (actionEl.tagName === "A") actionEl.href = MP.getUpiUrl(appObj.id, MP.ui.pendingAmount);
         break;
       }
       case "sell-submit": sellSubmit(); break;

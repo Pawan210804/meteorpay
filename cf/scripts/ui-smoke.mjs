@@ -369,8 +369,14 @@ try {
     const nameEl = document.getElementById("directUpiAppName");
     for (const app of ${JSON.stringify(Object.keys(upiPrefixes))}) {
       const btn = document.querySelector('.upi-app-btn[data-app="' + app + '"]');
-      if (btn) btn.click();
+      const appHref = btn ? btn.getAttribute("href") : "";
+      if (btn) {
+        btn.addEventListener("click", (e) => e.preventDefault(), { once: true });
+        btn.click();
+      }
       out[app] = {
+        tag: btn ? btn.tagName : "",
+        appHref,
         href: link ? link.getAttribute("href") : "",
         active: Boolean(btn && btn.classList.contains("active")),
         name: nameEl ? nameEl.textContent : "",
@@ -379,7 +385,8 @@ try {
     return out;
   })()`);
   for (const [app, prefix] of Object.entries(upiPrefixes)) {
-    upiApps[app].prefixOk = merchantLink(prefix, "paytm.s2yxmys@pty", "Vishal", "100.00").test(upiApps[app].href);
+    const re = merchantLink(prefix, "paytm.s2yxmys@pty", "Vishal", "100.00");
+    upiApps[app].prefixOk = re.test(upiApps[app].href) && re.test(upiApps[app].appHref) && upiApps[app].tag === "A";
   }
   check(
     "each UPI app choice builds its app link with the same payee and amount",
@@ -410,7 +417,7 @@ try {
   await evaluate(`MP.closeSheet && MP.closeSheet(); true`);
   await sleep(200);
 
-  /* Personal VPAs cannot take amount-bearing UPI intent links: show QR + copy steps. */
+  /* Personal VPAs get the same app links with no merchant category code. */
   await evaluate(`(() => {
     const cfg = MP.state.config || (MP.state.config = {});
     cfg.upi_id = "7080287958@ptsbi";
@@ -432,24 +439,37 @@ try {
   const personalSheet = await evaluate(`(() => {
     const text = (document.getElementById("sheetRoot") || {}).innerText || "";
     const qr = document.querySelector("#upiQrBox img");
+    const appEls = [...document.querySelectorAll(".upi-app-btn")];
+    const appLinks = {};
+    appEls.forEach((b) => { appLinks[b.dataset.app] = b.getAttribute("href"); });
+    const direct = document.getElementById("directUpiBtn");
     return {
       merchant: [MP.isMerchantUpi("paytm.s2yxmys@pty"), MP.isMerchantUpi("7080287958@ptsbi")],
-      noAppLink: !document.getElementById("directUpiBtn") && !document.querySelector(".upi-app-btn"),
+      appCount: appEls.length,
+      appTags: appEls.every((b) => b.tagName === "A"),
+      appLinks,
       qr: Boolean(qr && (qr.getAttribute("src") || "").startsWith("data:image/gif;base64,") && qr.complete && qr.naturalWidth > 0),
       qrUri: typeof MP.upiQrUri === "function" ? MP.upiQrUri() : "",
       copyUpi: /Copy UPI ID/.test(text) && /7080287958@ptsbi/.test(text),
-      steps: /Pay to UPI ID/.test(text) && /Copy amount/.test(text) && /₹100/.test(text),
+      tapHint: /Tap an app logo to open it/.test(text),
+      directHref: direct ? direct.getAttribute("href") : "",
       link: MP.getUpiUrl("upi", 100),
     };
   })()`);
-  const personalLink = (href) =>
-    /^upi:\/\/pay\?pa=7080287958@ptsbi&pn=SIDDHARTH%20%20SHAKYA&cu=INR$/.test(href);
+  const personalLink = (prefix, href) =>
+    new RegExp(
+      "^" + prefix.replace(/[?]/g, "\\?") +
+        "pa=7080287958@ptsbi&pn=SIDDHARTH%20%20SHAKYA&tr=XP[A-Z0-9]+&tn=X%20Pay%20Deposit&am=100\\.00&cu=INR$"
+    ).test(href || "");
   check(
-    "personal UPI ID hides app links and shows QR + copy UPI steps",
+    "personal UPI ID links every app icon with payee and amount, without merchant code",
     personalSheet.merchant[0] === true && personalSheet.merchant[1] === false &&
-      personalSheet.noAppLink && personalSheet.qr && personalSheet.copyUpi &&
+      personalSheet.appCount === 5 && personalSheet.appTags && personalSheet.qr && personalSheet.copyUpi &&
       personalSheet.qrUri === "upi://pay?pa=7080287958@ptsbi&pn=SIDDHARTH%20%20SHAKYA&cu=INR" &&
-      personalSheet.steps && personalLink(personalSheet.link),
+      personalSheet.tapHint &&
+      Object.entries(upiPrefixes).every(([app, prefix]) => personalLink(prefix, personalSheet.appLinks[app])) &&
+      personalLink("upi://pay?", personalSheet.link) &&
+      personalLink("upi://pay?", personalSheet.directHref),
     JSON.stringify(personalSheet)
   );
   await evaluate(`(() => {
