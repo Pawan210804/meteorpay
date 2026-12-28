@@ -196,6 +196,9 @@
         ${reg ? "Already have an account?" : "New to X Pay?"}
         <b data-action="toggle-auth" data-mode="${reg ? "login" : "register"}">${reg ? "Login" : "Create account"}</b>
       </div>
+      <a class="btn btn-outline btn-block mt12" href="/XPay.apk" download>
+        ${MP.icon("download", 16)} Download Android APK
+      </a>
       ${MP.offline ? `<div class="form-error center mb8">X Pay is temporarily unavailable. Please check your connection and try again.</div>` : ""}
       <div class="login-note">
         <b>Secure sign-in</b> — use your registered 10-digit mobile number and your account password.

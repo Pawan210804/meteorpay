@@ -238,6 +238,7 @@
             <button class="list-row" data-nav="privacy"><span class="li-icon gray">${MP.icon("lock", 17)}</span><span class="grow"><span class="li-title" style="display:block">Privacy policy</span></span><span class="chev">${MP.icon("chevron", 17)}</span></button>
             <button class="list-row" data-nav="support"><span class="li-icon green">${MP.icon("headset", 17)}</span><span class="grow"><span class="li-title" style="display:block">Contact support</span></span><span class="chev">${MP.icon("chevron", 17)}</span></button>
             <button class="list-row" data-action="check-update"><span class="li-icon gold">${MP.icon("refresh", 17)}</span><span class="grow"><span class="li-title" style="display:block">Check for updates</span></span><span class="chev">${MP.icon("chevron", 17)}</span></button>
+            <a class="list-row" href="/XPay.apk" download style="color:inherit;text-decoration:none"><span class="li-icon">${MP.icon("download", 17)}</span><span class="grow"><span class="li-title" style="display:block">Download Android APK</span></span><span class="chev">${MP.icon("chevron", 17)}</span></a>
           </div>
         </div>
 
