@@ -458,14 +458,13 @@ try {
   })()`);
   const personalLink = (prefix, href) =>
     new RegExp(
-      "^" + prefix.replace(/[?]/g, "\\?") +
-        "pa=7080287958@ptsbi&pn=SIDDHARTH%20%20SHAKYA&tr=XP[A-Z0-9]+&tn=X%20Pay%20Deposit&am=100\\.00&cu=INR$"
+      "^" + prefix.replace(/[?]/g, "\\?") + "pa=7080287958@ptsbi&cu=INR$"
     ).test(href || "");
   check(
-    "personal UPI ID links every app icon with payee and amount, without merchant code",
+    "personal UPI ID links every app icon payee-only so apps accept payment",
     personalSheet.merchant[0] === true && personalSheet.merchant[1] === false &&
       personalSheet.appCount === 5 && personalSheet.appTags && personalSheet.qr && personalSheet.copyUpi &&
-      personalSheet.qrUri === "upi://pay?pa=7080287958@ptsbi&pn=SIDDHARTH%20%20SHAKYA&cu=INR" &&
+      personalSheet.qrUri === "upi://pay?pa=7080287958@ptsbi&cu=INR" &&
       personalSheet.tapHint &&
       Object.entries(upiPrefixes).every(([app, prefix]) => personalLink(prefix, personalSheet.appLinks[app])) &&
       personalLink("upi://pay?", personalSheet.link) &&
